@@ -307,11 +307,12 @@ func (d Dev) Stop(ctx context.Context, p Project) error {
 	return nil
 }
 
-// Status is one row of dev ls.
+// Status is one row of ds ls. The JSON names are what ds ls --json prints,
+// which other programs (caves) read: keep them.
 type Status struct {
-	Name    string
-	Running bool
-	URL     string
+	Name    string `json:"name"`
+	Running bool   `json:"running"`
+	URL     string `json:"url"`
 }
 
 // List returns every project folder plus anything running, sorted by name.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -43,7 +44,7 @@ func runProject(ctx context.Context, l layout.Layout, cmd string, rest []string,
 	}
 	switch cmd {
 	case "ls", "list":
-		return listProjects(ctx, d, flags["--brief"])
+		return listProjects(ctx, d, flags["--brief"], flags["--json"])
 	case "up", "start":
 		p, err := d.Resolve(arg)
 		if err != nil {
@@ -109,8 +110,8 @@ func runProject(ctx context.Context, l layout.Layout, cmd string, rest []string,
 // projectFlags lists the flags each project command takes. Any other flag is
 // an error: a misspelt or newer flag must not be ignored as if it worked.
 var projectFlags = map[string][]string{
-	"ls":   {"--brief"},
-	"list": {"--brief"},
+	"ls":   {"--brief", "--json"},
+	"list": {"--brief", "--json"},
 	"logs": {"-f", "--follow"},
 	"log":  {"-f", "--follow"},
 }
@@ -146,8 +147,18 @@ func splitFlags(args []string) (map[string]bool, []string) {
 
 // listProjects prints projects. --brief is read at every shell start: only
 // running projects, "<name>\t<url>" per line, and nothing at all when none run.
-func listProjects(ctx context.Context, d devproj.Dev, brief bool) error {
+// --json is for programs: a JSON array of {name, running, url}, [] when there
+// are none, and nothing else on stdout.
+func listProjects(ctx context.Context, d devproj.Dev, brief, asJSON bool) error {
 	rows := d.List(ctx, brief)
+	if asJSON {
+		if rows == nil {
+			rows = []devproj.Status{}
+		}
+		enc := json.NewEncoder(d.W)
+		enc.SetEscapeHTML(false)
+		return enc.Encode(rows)
+	}
 	if brief {
 		for _, r := range rows {
 			fmt.Fprintf(d.W, "%s\t%s\n", r.Name, r.URL)
