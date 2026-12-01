@@ -31,3 +31,5 @@
 - Claude Code support: terminal bell and ntfy phone pushes when it finishes or
   waits, and screenshot paste helpers for Windows and macOS.
 - Documentation: user, laptop, operator and internals guides.
+- The memory guard (earlyoom) no longer stops caves: its server and each agent's
+  loop are avoided like the machine's own services.
