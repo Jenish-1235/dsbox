@@ -63,15 +63,17 @@ func (s Settings) CheckLinkName(name string) error {
 		return errors.New("give the route a name")
 	case len(name) > 63:
 		return fmt.Errorf("%q is %d characters; a name has at most 63", name, len(name))
-	case name[0] < 'a' || name[0] > 'z':
-		return fmt.Errorf("%q must start with a lowercase letter", name)
-	case name[len(name)-1] == '-':
-		return fmt.Errorf("%q can't end with -", name)
 	}
 	for _, r := range name {
 		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
 			return fmt.Errorf("%q has %q: use lowercase letters, digits and - (e.g. shop-preview)", name, r)
 		}
+	}
+	switch {
+	case name[0] < 'a' || name[0] > 'z':
+		return fmt.Errorf("%q must start with a letter", name)
+	case name[len(name)-1] == '-':
+		return fmt.Errorf("%q can't end with -", name)
 	}
 	if Reserved(name) || name == "devbox" || name == s.Host {
 		return fmt.Errorf("%q is reserved: the devbox uses that name itself", name)
@@ -91,7 +93,7 @@ func ParseTarget(target string) (saved, upstream string, err error) {
 	if !strings.Contains(target, ":") {
 		port, err := parsePort(target)
 		if err != nil {
-			return "", "", err
+			return "", "", fmt.Errorf("%q isn't a port or host:port (e.g. 5173 or 172.17.0.5:5173)", target)
 		}
 		return strconv.Itoa(port), "127.0.0.1:" + strconv.Itoa(port), nil
 	}
