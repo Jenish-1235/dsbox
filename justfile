@@ -31,6 +31,7 @@ test:
 # Check formatting, vet, Go lint, and shell scripts
 lint:
     @test -z "$(gofmt -l $(git ls-files '*.go'))" || { gofmt -l $(git ls-files '*.go'); echo "not formatted: run just fmt"; exit 1; }
+    @! git grep -n -E '^(<<<<<<<|>>>>>>>)( |$)' -- . ':!justfile' || { echo "conflict markers left in: resolve them"; exit 1; }
     go vet ./...
     golangci-lint run
     scripts/lint-shell.sh

@@ -39,14 +39,11 @@
   caves and its sandbox image from one commit and runs them as a user service
   on 127.0.0.1:7421, with the projects, ADLC and a memory limit set for the
   machine; `ds doctor` checks it.
-<<<<<<< HEAD
-- `ds d` groups caves agents' containers by cave (`caves: <cave>`), each named
-  by the agent's title and owner; older caves agents are under `caves`.
-=======
 - `ds notify --title <title> <message>`: a push by hand with a title of its own,
   for programs such as caves that send from elsewhere than a project folder.
 - `ds route add <name> <target>`: a `<name>.devbox` link (http and https) to
   any port or `host:port`, such as a Docker container, not only a project;
   `ds route rm` and `ds route ls [--json]`. Routes survive reboots; caves uses
   them for agents' previews.
->>>>>>> origin/main
+- `ds d` groups caves agents' containers by cave (`caves: <cave>`), each named
+  by the agent's title and owner; older caves agents are under `caves`.
