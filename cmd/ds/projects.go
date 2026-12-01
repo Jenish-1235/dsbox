@@ -107,13 +107,16 @@ func runProject(ctx context.Context, l layout.Layout, cmd string, rest []string,
 	return fmt.Errorf("unknown project command %q", cmd)
 }
 
-// projectFlags lists the flags each project command takes. Any other flag is
-// an error: a misspelt or newer flag must not be ignored as if it worked.
+// projectFlags lists the flags each project command (and ds route) takes.
+// Any other flag is an error: a misspelt or newer flag must not be ignored as
+// if it worked.
 var projectFlags = map[string][]string{
 	"ls":   {"--brief", "--json"},
 	"list": {"--brief", "--json"},
 	"logs": {"-f", "--follow"},
 	"log":  {"-f", "--follow"},
+	// ds route add and ds route rm take none.
+	"route ls": {"--json"},
 }
 
 // checkFlags reports the first flag, in sorted order, that cmd doesn't take.

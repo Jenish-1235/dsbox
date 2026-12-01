@@ -47,6 +47,12 @@ Projects:
   ds restore                start the projects that ran before a reboot (runs at boot)
   ds docker                 containers by project: logs, shell, ports, disk (ds d)
 
+Links to anything else (a server outside ds, a container):
+  ds route add <name> <target>   https://<name>.devbox → target: a port (5173) or
+                            host:port (172.17.0.5:5173); prints the link last
+  ds route rm <name>        remove it
+  ds route ls [--json]      every route ([{name, target, url}, …] with --json)
+
 GitHub or GitLab (DEVBOX_FORGE in ds config; github when unset):
   ds publish [name]         push to origin; with none, first create a private repo
                             on the forge, then ask about a copy on the other one
@@ -119,6 +125,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return nil
 	case "docker", "d":
 		return runDocker(ctx, l, rest, stdout)
+	case "route", "routes":
+		return runRoute(ctx, l, rest, stdout)
 	case "notify":
 		return runNotify(ctx, l, rest, os.Stdin, stdout, out)
 	case "inbox":

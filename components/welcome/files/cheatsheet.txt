@@ -25,6 +25,8 @@ From your laptop (and phone)
   https://artifacts.devbox    design docs, reports and dashboards from every project, newest first
   devbox:<port>               databases and other Docker services (ds d shows each one, c copies its connection string)
   ds cert                     once per laptop: trust the devbox certificate (file: http://devbox/root.crt)
+  ds route add <name> 5173    https://<name>.devbox for anything else: a port, or host:port (a container)
+  ds route ls / rm <name>     list routes (--json for programs) / remove one
 
 Inside a project
   just --list                 its recipes: setup, dev, test, lint, up, down

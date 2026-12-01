@@ -41,3 +41,7 @@
   machine; `ds doctor` checks it.
 - `ds notify --title <title> <message>`: a push by hand with a title of its own,
   for programs such as caves that send from elsewhere than a project folder.
+- `ds route add <name> <target>`: a `<name>.devbox` link (http and https) to
+  any port or `host:port`, such as a Docker container, not only a project;
+  `ds route rm` and `ds route ls [--json]`. Routes survive reboots; caves uses
+  them for agents' previews.

@@ -165,6 +165,24 @@ answer on HTTPS, signed by Caddy's own CA (`tls internal`, kept in
 Windows, macOS and Firefox; `http://devbox/root.crt` serves it. Websockets
 (Vite and Next.js live reload) pass through Caddy on both.
 
+`ds route add <name> <target>` saves a route in `~/.devbox/state/routes.json`
+(`{"<name>": "<target>"}`) and rewrites the same Caddyfile, so
+`<name>.<apps domain>` forwards to the target with the same http/https rules
+as a project. A target is a port (`5173`, forwarded to `127.0.0.1`) or
+`host:port` (an IP address, `[IPv6]` or a host name; never a URL, so nothing
+else reaches the Caddyfile). Names are DNS labels starting with a letter; a
+name with a saved port, a project folder or a running project is refused, as
+are `dbs`, `artifacts`, `devbox` and the host name. If a project later takes
+a route's name, the project keeps the site and the route is left out of the
+Caddyfile (Caddy rejects a file that names a site twice); `ds route ls` marks
+it. Changes to `routes.json` and the Caddyfile happen under a `flock` on
+`~/.devbox/state/routes.lock`, so concurrent commands (caves adds one route per
+agent) never lose one. `ds route add` prints the link as the last line of
+stdout; `ds route ls --json` prints `[{"name", "target", "url"}]` (`[]` when
+there are none) and nothing else; caves reads both. `ds route rm` of a name
+that doesn't exist succeeds. Without an apps domain or the `names` step,
+`ds route add` and `rm` fail and say why.
+
 ## Artifacts
 
 `ds artifact submit` copies an HTML file into `~/.devbox/artifacts`
@@ -266,6 +284,7 @@ sends its pushes this way, titled `caves`.
 | Symptom | Where to look |
 |---|---|
 | Anything | `ds doctor`, then `ds doctor --fix` to reapply components |
+| A `ds route` link answers "Nothing answers at …" | The target isn't listening (or the container moved to another address): `ds route ls`, then `ds route add` it again |
 | `<project>.devbox` doesn't resolve | `tailscale dns status` on the devbox should list the apps domain; `systemctl status devbox-dns` |
 | Link resolves but doesn't answer | `journalctl -u devbox-web -n 20`; `ds logs <project>` |
 | `ds cert` says there is no certificate | Caddy creates it when it first serves HTTPS: `journalctl -u devbox-web -n 20` |
