@@ -39,6 +39,17 @@ output "agent_network" {
   } : null
 }
 
+output "previews" {
+  description = "What deploy previews share (agent_cloud with the deploy-previews feature), or null."
+  value = local.previews == 1 ? {
+    cluster       = aws_ecs_cluster.previews[0].name
+    repository    = aws_ecr_repository.previews[0].repository_url
+    log_group     = aws_cloudwatch_log_group.previews[0].name
+    task_role     = aws_iam_role.preview_task[0].arn
+    teardown_role = aws_iam_role.preview_teardown[0].arn
+  } : null
+}
+
 output "features" {
   description = "What ds setup offers on the devbox, agent-cloud included when agent_cloud is on."
   value       = local.machine_features
