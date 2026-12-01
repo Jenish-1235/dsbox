@@ -44,7 +44,7 @@ up already is said and skipped, so it can be run again at any time.
 | Phone pushes | `pushes` | `ds notify setup`, unless pushes are on |
 | ADLC | `adlc` | checks `~/.devbox/adlc` is there |
 | Agent cloud access | `agent-cloud` | says whether caves gives agents their AWS roles (made with the machine) |
-| Deploy previews | `deploy-previews` | made with the machine: nothing to set up |
+| Deploy previews | `deploy-previews` | says whether caves deploys previews (made with the machine) |
 
 - It ends with a summary: what is set, what was left, and `ds setup <step>`
   to come back to one (`github`, `gitlab`, `caves`, `pushes`, `adlc`,

@@ -89,3 +89,15 @@
   the VPC's DNS. Loaded at boot before Docker starts (`devbox-sandbox-firewall`,
   an nftables table of its own). `devbox-caves sandbox-network` checks
   `caves-sandbox` once it exists, and names the network it checked.
+- Deploy previews (`deploy-previews` in `features`, with `agent_cloud`):
+  `infra/previews.tf` makes what every preview shares, none of it billed by
+  the hour: an ECS cluster, an image repository (replaced images expire after
+  a day, at most 30 kept), a log group kept three days, the role a preview's
+  task pulls and logs with, ECS's service-linked role, and
+  `<hostname>-<owner>-agent-preview-teardown`, the role the devbox removes
+  previews with (ADLC's `preview-teardown.json`: only services and security
+  groups tagged with this devbox and a `caves:preview`, in the agents' VPC).
+  `devbox-caves aws-flags` passes it to caves with ADLC's `fargate-preview`
+  module; the toolchain has OpenTofu (`tofu`), which caves applies previews
+  with. A running preview costs about $0.018 an hour in ap-south-1 (Fargate,
+  a quarter vCPU and half a GB, and its public IPv4 address).

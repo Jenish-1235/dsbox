@@ -333,7 +333,7 @@ terminal; `Ctrl-C` in a question stops and prints the summary so far.
 | `pushes` | the ntfy topic file | `ds notify setup`, in the same process |
 | `adlc` | `~/.devbox/adlc` | nothing; `provision/user.sh` clones it |
 | `agent-cloud` | `devbox-caves aws-flags` | nothing: it reports whether the agent roles can be assumed |
-| `deploy-previews` | | nothing: made with the machine |
+| `deploy-previews` | `devbox-caves aws-flags` | nothing: it reports whether caves gets the preview teardown role and ADLC's module |
 
 The model key: the person picks a provider and types the key in a hidden
 field. It is checked to be one line of printable ASCII (so it can't add a
