@@ -326,6 +326,9 @@ step_user() {
 # minutes of thrashing. earlyoom acts first, at 4% free memory and 10% free
 # swap: it stops the process with the highest score, preferring dev servers and
 # compilers, and avoiding the services the machine (and the developer's session) need.
+# caves is one of them: stopping its server or an agent's loop stops every agent.
+# An agent's Python kernel (python.*) stays a preferred target: losing it costs
+# that agent its variables, not the session.
 # The regexes match the process name (/proc/<pid>/comm, 15 characters). They
 # have no spaces or quotes: systemd splits $EARLYOOM_ARGS at spaces.
 
@@ -337,7 +340,7 @@ restart_earlyoom() {
 step_memguard() {
   local conf=/etc/default/earlyoom
   local prefer='^(node|next-server.*|vite|esbuild|tsc|go|cargo|rustc|python.*|java)$'
-  local avoid='^(init|systemd.*|sshd|tailscaled|dockerd|containerd.*|caddy|dnsmasq|tmux.*|ds|earlyoom)$'
+  local avoid='^(init|systemd.*|sshd|tailscaled|dockerd|containerd.*|caddy|dnsmasq|tmux.*|ds|caves|earlyoom)$'
   local want="# devbox (provision.sh --only memguard): act at 4% free memory and 10% free swap.
 EARLYOOM_ARGS=\"-m 4 -s 10 -r 3600 --prefer $prefer --avoid $avoid\""
   local restart=0

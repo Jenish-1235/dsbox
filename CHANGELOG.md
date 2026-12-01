@@ -64,3 +64,5 @@
   `/etc/devbox/features.env` on first boot, for the devbox's own setup.
 - `agent_vpc_cidr` refuses ranges AWS can't take: IPv4, `/16` to `/24`,
   written from its network address.
+- The memory guard (earlyoom) no longer stops caves: its server and each agent's
+  loop are avoided like the machine's own services.
