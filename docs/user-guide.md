@@ -105,7 +105,11 @@ ds artifact rm shop/load-test        # delete it
 
 ## Docker: `ds d`
 
-`ds d` (or `ds docker`) shows containers grouped by project.
+`ds d` (or `ds docker`) shows containers grouped by project. caves agents'
+containers are grouped by cave (`caves: checkout redesign`), each row named
+by the agent's title and owner (`fixer (ana)`); agents from older caves are
+under `caves` with their container name. Logs, shell, restart, stop and start
+work on them as on any container; `P` (compose actions) doesn't apply.
 
 | Key | |
 |---|---|
@@ -184,6 +188,8 @@ working when the laptop closes.
   (comma-separated) in `~/.devbox/config.env`.
 - `ds doctor` checks that it runs, and that caves and its sandbox image were
   built together.
+- `ds d` shows the agents' containers grouped by cave, with each agent's
+  title and owner.
 
 ## Terminal
 

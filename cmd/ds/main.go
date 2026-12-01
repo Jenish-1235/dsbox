@@ -45,7 +45,8 @@ Projects:
   ds attach [name]          open its window (Ctrl-b d leaves it running)
   ds url [name]             print its link
   ds restore                start the projects that ran before a reboot (runs at boot)
-  ds docker                 containers by project: logs, shell, ports, disk (ds d)
+  ds docker                 containers by project (caves agents by cave): logs, shell,
+                            ports, disk (ds d)
 
 GitHub or GitLab (DEVBOX_FORGE in ds config; github when unset):
   ds publish [name]         push to origin; with none, first create a private repo

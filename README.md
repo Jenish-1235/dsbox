@@ -48,8 +48,9 @@ The project is called dsbox; on the machine everything is still called devbox
   background dev server on a stable port, follow its logs, attach to it, and
   open it at `http://<project>.devbox`, optionally over HTTPS signed by the
   devbox's own certificate authority.
-- **Docker view** (`ds d`): containers grouped by project, with logs, a shell,
-  restart, ports, database connection strings and disk use.
+- **Docker view** (`ds d`): containers grouped by project (and caves agents by
+  cave), with logs, a shell, restart, ports, database connection strings and
+  disk use.
 - **Publishing** (`ds publish`): push a project to a new private repository on
   GitHub or GitLab, optionally kept in sync on the other one as well.
 - **Upkeep**: `ds update`, `ds rollback`, `ds doctor`, `ds status`,

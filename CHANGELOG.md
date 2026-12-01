@@ -39,3 +39,5 @@
   caves and its sandbox image from one commit and runs them as a user service
   on 127.0.0.1:7421, with the projects, ADLC and a memory limit set for the
   machine; `ds doctor` checks it.
+- `ds d` groups caves agents' containers by cave (`caves: <cave>`), each named
+  by the agent's title and owner; older caves agents are under `caves`.

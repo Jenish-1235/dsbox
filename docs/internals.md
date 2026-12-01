@@ -219,6 +219,11 @@ The `caves-serve` component installs `~/.devbox/bin/devbox-caves` and the
   developer's login and `DEVBOX_CAVES_OPERATORS` as operators,
   `--sandbox-share ~/.devbox/adlc`, and `--sandbox-memory` set to a quarter of
   the machine's memory, between 1 and 16 GiB.
+- `ds d` groups containers labelled `caves.agent` by `caves.cave` (the cave's
+  title; `caves` alone without it) between the compose projects and Other,
+  and names each by `caves.title` and `caves.owner` (falling back to the
+  container name). The labels are free text, so escape sequences, control
+  characters and newlines are removed before they're shown.
 - `devbox-caves status` (a `ds doctor` check) compares the installed binary and
   `caves-sandbox:dev` with what was recorded, so a binary or image rebuilt on
   its own is reported.
