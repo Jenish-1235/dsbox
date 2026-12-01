@@ -89,3 +89,13 @@
   the VPC's DNS. Loaded at boot before Docker starts (`devbox-sandbox-firewall`,
   an nftables table of its own). `devbox-caves sandbox-network` checks
   `caves-sandbox` once it exists, and names the network it checked.
+- caves installs itself on a devbox made with it: `ds apply` (from
+  `install.sh`) starts the new `caves-install` user service, which runs
+  `devbox-caves install` in the background and then starts caves, once
+  caves' private repository can be cloned; on a new devbox that is right
+  after `ds setup`'s GitHub sign-in, whose caves step now starts the install
+  instead of asking. `ds status`, `ds doctor` and `ds setup` say while it
+  runs or how it failed; the build's output is kept in
+  `~/.devbox/logs/caves-build.log`. `devbox-caves install` runs one at a
+  time, clones with `git` when `gh` is signed out, and never prompts for a
+  password.

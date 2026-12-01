@@ -82,7 +82,8 @@ Artifacts (HTML design docs, reports, dashboards on https://artifacts.devbox):
   ds artifact rm <project>/<slug>    delete it
 
 Machine:
-  ds status                 version, updates and health in one line each
+  ds status                 version, updates and health in one line each (and caves'
+                            install while it runs in the background)
   ds doctor [--fix]         check everything and explain how to fix problems
   ds update [ref]           get the latest devbox and apply it
   ds rollback               undo the last update
@@ -223,6 +224,7 @@ func summary(ctx context.Context, l layout.Layout, out ui.Printer) error {
 	if ok && st.NewCommits > 0 {
 		out.Warn("Update available on %s (%d new) → ds update", st.Target, st.NewCommits)
 	}
+	reportCavesInstall(ctx, l, out)
 	warn, fail := doctor.Counts(doctor.Run(ctx, l))
 	switch {
 	case fail > 0:
