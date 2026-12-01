@@ -14,6 +14,10 @@
 #       can't be assumed from this machine (ds setup agent-cloud reports it).
 #   devbox-caves status
 #       Whether the installed caves and the sandbox image are one build.
+#   devbox-caves sandbox-network [<docker network>]
+#       Whether a sandbox, on the network sandboxes use (default bridge),
+#       reaches the instance's credentials, the tailnet or this machine's
+#       services: what it reaches, and a failure, if it does.
 #
 # Settings, in ~/.devbox/config.env or the environment:
 #   DEVBOX_CAVES_REPO       where caves comes from (default https://github.com/Sauhard74/caves)
@@ -175,10 +179,57 @@ status() {
   printf 'caves %s and its sandbox image, built together %s\n' "$(jq -r .commit "$stamp")" "$(jq -r .built "$stamp")"
 }
 
+# What a sandbox reaches that it must not: the instance's credentials, the
+# tailnet and this machine's services. A throwaway container of the sandbox
+# image, on the network sandboxes use, tries each; nothing is pulled. Prints
+# one line and fails when anything answers.
+sandbox_network() {
+  local network=${1:-bridge} name=devbox-caves-netcheck-$$ self port out open
+  docker info >/dev/null 2>&1 || { echo "not checked: Docker isn't running"; return 0; }
+  docker image inspect "$image" >/dev/null 2>&1 || { echo "not checked: no $image (devbox-caves install)"; return 0; }
+  # Tailscale's resolver, then every port this machine listens on, at the
+  # Docker host and at this machine's tailnet address.
+  local targets=(100.100.100.100:53 100.100.100.100:80)
+  self=$(tailscale ip -4 2>/dev/null | head -n 1) || self=""
+  while read -r port; do
+    targets+=("host.docker.internal:$port")
+    if [[ -n $self ]]; then targets+=("$self:$port"); fi
+  done < <(ss -ltnH | awk '{ sub(/.*:/, "", $4); print $4 }' | sort -nu)
+  # --rm has Docker remove the container once the probe ends, within seconds,
+  # even if this script is killed first.
+  # shellcheck disable=SC2064 # name is local: expand it now
+  trap "docker rm -f $name >/dev/null 2>&1" EXIT
+  # The probe prints "<host> <port>" for each that answers, then a last line.
+  out=$(docker run --rm -i --name "$name" --pull never --network "$network" \
+    --add-host host.docker.internal:host-gateway --user "$(id -u):$(id -g)" \
+    --entrypoint bash "$image" -s "${targets[@]}" <<'PROBE'
+reach() { timeout 2 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$1" "$2" 2>/dev/null && echo "$1 $2"; }
+for target in "$@"; do reach "${target%:*}" "${target##*:}" & done
+imds=http://169.254.169.254/latest
+curl -sf -m 2 -o /dev/null -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' $imds/api/token &&
+  echo "169.254.169.254 token" &
+curl -sf -m 2 -o /dev/null $imds/meta-data/iam/security-credentials/ &&
+  echo "169.254.169.254 credentials" &
+wait
+echo "probed $# ports and the instance metadata"
+PROBE
+  ) || true
+  [[ $out == *"probed "* ]] || { echo "the probe didn't run in $image on the $network network"; return 1; }
+  open=$(sed '$d' <<<"$out" | sort -k1,1V -k2,2n |
+    awk '{ seen[$1] = seen[$1] (seen[$1] == "" ? "" : ",") $2 } END { for (h in seen) print h ":" seen[h] }' |
+    sort -V | paste -sd ' ')
+  if [[ -n $open ]]; then
+    echo "a sandbox reaches $open"
+    return 1
+  fi
+  echo "a sandbox reaches neither instance credentials, the tailnet nor this machine (${out##*$'\n'})"
+}
+
 case ${1:-} in
   install) shift; install_caves "$@" ;;
   serve) serve ;;
   aws-flags) load_settings; aws_flags ;;
   status) status ;;
-  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] | serve | aws-flags | status" ;;
+  sandbox-network) shift; sandbox_network "$@" ;;
+  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] | serve | aws-flags | status | sandbox-network [<docker network>]" ;;
 esac

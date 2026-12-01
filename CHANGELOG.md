@@ -79,3 +79,7 @@
   (`feature:` in a component's `component.yaml`).
 - `devbox-caves aws-flags`: the AWS flags `devbox-caves serve` passes, nothing
   when the agent roles can't be assumed.
+- `ds doctor` checks that caves' sandboxes reach neither the instance's AWS
+  credentials, the tailnet nor the machine's own services
+  (`devbox-caves sandbox-network`, also run alone), and shows the line a
+  component check prints.

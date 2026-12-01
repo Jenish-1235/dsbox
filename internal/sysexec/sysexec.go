@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Output runs name in dir and returns its trimmed stdout. On failure the error
@@ -68,6 +69,18 @@ func ShellEnv(ctx context.Context, env []string, script string) bool {
 	cmd := exec.CommandContext(ctx, "bash", "-c", script)
 	cmd.Env = env
 	return cmd.Run() == nil
+}
+
+// ShellEnvOutput is ShellEnv that also returns what the script printed on
+// stdout, trimmed.
+func ShellEnvOutput(ctx context.Context, env []string, script string) (string, bool) {
+	cmd := exec.CommandContext(ctx, "bash", "-c", script)
+	cmd.Env = env
+	// A program the script started can keep stdout open after bash is
+	// killed; stop waiting for it soon after.
+	cmd.WaitDelay = time.Second
+	out, err := cmd.Output()
+	return strings.TrimSpace(string(out)), err == nil
 }
 
 // Exists reports whether name is on PATH.

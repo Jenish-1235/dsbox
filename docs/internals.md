@@ -65,7 +65,7 @@ requires:                 # commands that must exist (ds doctor checks)
   - { cmd: just, install: mise use -g just@latest }
 files:                    # installed by ds update; edits are backed up first
   - { src: files/tmux.conf, dest: ~/.tmux.conf }
-checks:                   # bash that exits 0 when healthy
+checks:                   # bash that exits 0 when healthy; ds doctor shows the last line it prints
   - { name: ..., run: ..., fix: ... }
 after_apply:              # bash run after any of its files changed, in order
   - systemctl --user daemon-reload
@@ -255,6 +255,18 @@ The `caves-serve` component installs `~/.devbox/bin/devbox-caves` and the
 - `devbox-caves status` (a `ds doctor` check) compares the installed binary and
   `caves-sandbox:dev` with what was recorded, so a binary or image rebuilt on
   its own is reported.
+- `devbox-caves sandbox-network` (a `ds doctor` check) starts a throwaway
+  `caves-sandbox:dev` container on the network caves' sandboxes use (`bridge`;
+  another as its argument) and lists what answers: an IMDSv2 token or
+  credentials at 169.254.169.254, Tailscale's resolver (100.100.100.100), and
+  every port this machine listens on (`ss -ltn`), at `host.docker.internal`
+  (the Docker host) and at the machine's tailnet address. It fails when
+  anything answers, and says "not checked" without Docker or the image; it
+  never pulls. The instance's credentials are kept from containers by the
+  instance's metadata settings (IMDSv2 only, hop limit 1: `infra/main.tf`);
+  services on 127.0.0.1 by their address. Nothing on the machine yet keeps a
+  sandbox from the tailnet or from services listening on every address
+  (ssh, Caddy).
 
 ## First login: `ds setup`
 
