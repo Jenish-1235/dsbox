@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"rsc.io/qr"
 
@@ -61,11 +63,42 @@ func runNotify(ctx context.Context, l layout.Layout, args []string, stdin io.Rea
 		}
 		return nil
 	}
+	click, args, err := clickArg(args)
+	if err != nil {
+		return err
+	}
 	title, message, err := byHandArgs(args)
 	if err != nil {
 		return err
 	}
-	return notifyByHand(ctx, l, title, message, out)
+	return notifyByHand(ctx, l, notify.Message{Title: title, Body: message, Click: click}, out)
+}
+
+// clickArg takes --click <link> out of the flags in front of the message:
+// the page tapping the push opens on the phone, such as caves' web app on
+// the tailnet. Only an http or https link goes in a push.
+func clickArg(args []string) (click string, rest []string, err error) {
+	rest = slices.Clone(args)
+	for i := 0; i < len(rest); {
+		switch rest[i] {
+		case "--title":
+			i += 2
+		case "--click":
+			if i+1 >= len(rest) || strings.TrimSpace(rest[i+1]) == "" {
+				return "", nil, errors.New("ds notify --click needs a link: ds notify --click <link> <message>")
+			}
+			click = rest[i+1]
+			u, perr := url.Parse(click)
+			if perr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+				strings.ContainsFunc(click, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+				return "", nil, fmt.Errorf("ds notify --click takes an http:// or https:// link, not %q", click)
+			}
+			rest = slices.Delete(rest, i, i+2)
+		default:
+			return click, rest, nil
+		}
+	}
+	return click, rest, nil
 }
 
 // byHandArgs reads ds notify [--title <title>] <message>. Without --title the
@@ -165,9 +198,10 @@ func notifyHook(ctx context.Context, l layout.Layout, stdin io.Reader) error {
 	return notify.Client{Server: ntfyServer()}.Send(sctx, topic, msg)
 }
 
-// notifyByHand sends message, titled with the current folder's name. It only
-// warns on failure, so it's safe at the end of scripts and in hooks.
-func notifyByHand(ctx context.Context, l layout.Layout, title, message string, out ui.Printer) error {
+// notifyByHand sends msg, titled with the current folder's name unless it has
+// a title. It only warns on failure, so it's safe at the end of scripts and
+// in hooks.
+func notifyByHand(ctx context.Context, l layout.Layout, msg notify.Message, out ui.Printer) error {
 	topic, ok, err := notify.LoadTopic(l.NotifyTopicFile())
 	switch {
 	case err != nil:
@@ -177,13 +211,12 @@ func notifyByHand(ctx context.Context, l layout.Layout, title, message string, o
 		out.Warn("Phone notifications are off → ds notify setup")
 		return nil
 	}
-	if title == "" {
+	if msg.Title == "" {
 		cwd, _ := os.Getwd()
-		title = notify.Project("", cwd)
+		msg.Title = notify.Project("", cwd)
 	}
 	sctx, cancel := context.WithTimeout(ctx, pushTimeout)
 	defer cancel()
-	msg := notify.Message{Title: title, Body: message}
 	if err := (notify.Client{Server: ntfyServer()}).Send(sctx, topic, msg); err != nil {
 		out.Warn("%v", err)
 	}

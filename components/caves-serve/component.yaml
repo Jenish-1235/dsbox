@@ -14,16 +14,26 @@ files:
     dest: ~/.devbox/bin/devbox-caves
   - src: files/caves-serve.service
     dest: ~/.config/systemd/user/caves-serve.service
-# Building caves takes minutes, longer than a hook may run: devbox-caves
-# install does it. Until then the service's condition keeps it from starting.
+  - src: files/caves-install.service
+    dest: ~/.config/systemd/user/caves-install.service
+# Building caves takes minutes, longer than a hook may run: the caves-install
+# service does it in the background: devbox-caves auto-install starts it on a
+# devbox with caves among its features, while caves isn't installed. Until
+# then the caves-serve service's condition keeps it from starting; the
+# install starts it.
 after_apply:
   - systemctl --user daemon-reload
   - systemctl --user enable caves-serve.service
   - systemctl --user restart caves-serve.service
+  - ~/.devbox/bin/devbox-caves auto-install
 checks:
   - name: caves running
     run: systemctl --user is-active --quiet caves-serve.service
-    fix: devbox-caves install builds it; journalctl --user -u caves-serve -n 20 shows why it stopped
+    fix: until caves is installed, the next check says how its install is going; after, journalctl --user -u caves-serve -n 20 shows why it stopped
+  # H2: the web app on the tailnet, at the link the devbox page shows.
+  - name: caves on the tailnet
+    run: ~/.devbox/bin/devbox-caves tailnet
+    fix: tailscale up (once), then systemctl --user restart caves-serve; DEVBOX_CAVES_TAILSCALE=off in ~/.devbox/config.env keeps it on this machine only
   - name: caves and its sandbox image built together
     run: ~/.devbox/bin/devbox-caves status
     fix: devbox-caves install

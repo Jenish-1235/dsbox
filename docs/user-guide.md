@@ -40,7 +40,7 @@ up already is said and skipped, so it can be run again at any time.
 |---|---|---|
 | GitHub | always | `gh auth login`, unless `gh auth status` says signed in |
 | GitLab | `gitlab` | the same with `glab` |
-| caves | `caves` | `devbox-caves install` if caves isn't installed (a few minutes), then a model sign-in: an API key you type (hidden), or later |
+| caves | `caves` | starts caves' install in the background if it isn't installed and isn't being installed (no question; the steps after it go on meanwhile), then a model sign-in: an API key you type (hidden), or later |
 | Phone pushes | `pushes` | `ds notify setup`, unless pushes are on |
 | ADLC | `adlc` | checks `~/.devbox/adlc` is there |
 | Agent cloud access | `agent-cloud` | says whether caves gives agents their AWS roles (made with the machine) |
@@ -229,12 +229,30 @@ shows the setting in effect. Log in to `gh` (and
 each in its own Docker sandbox, in a room you share with a code. It keeps
 working when the laptop closes.
 
-- `devbox-caves install` builds caves and its sandbox image (a few minutes the
-  first time) and starts it; `ds setup caves` offers it, with a model key. Run it again to update; `DEVBOX_CAVES_REF` in
-  `~/.devbox/config.env` picks a branch or tag (default `main`).
-- It listens on the devbox only. From the laptop, either `ssh devbox` and run
-  `caves`, or `ssh -L 7421:127.0.0.1:7421 devbox` and open
+- On a devbox made with caves, it installs itself: the sandbox image and a
+  Rust build, a few minutes in the background, then it starts. caves'
+  repository is private, so the install waits for your GitHub sign-in: when
+  `install.sh` finds you signed in it starts right away, otherwise `ds setup`
+  starts it right after you sign in (`ds setup caves` any time). `ds status` and
+  `ds doctor` say while it runs or if it failed;
+  `journalctl --user -u caves-install -f` follows it, and the build's output
+  is kept in `~/.devbox/logs/caves-build.log`.
+- `devbox-caves install` builds caves and its sandbox image and starts it, in
+  the terminal; run it again to update. `DEVBOX_CAVES_REF` in
+  `~/.devbox/config.env` picks a branch or tag (default `main`). One install
+  runs at a time.
+- Its web app is on your tailnet at `http://devbox:7421`, linked at the top of
+  `http://devbox` and under your projects in `ds`: open it on the laptop or
+  the phone. There you are your Tailscale login, with no name to type, and
+  your own devices (the laptop and phone signed in to the devbox's Tailscale
+  account) are you, the devbox's user. Someone else your tailnet lets reach
+  the devbox comes in as their own login and can't run your projects;
+  tagged devices are refused. `DEVBOX_CAVES_TAILSCALE=off` in
+  `~/.devbox/config.env` keeps it on the devbox only; then either `ssh devbox`
+  and run `caves`, or `ssh -L 7421:127.0.0.1:7421 devbox` and open
   `http://localhost:7421`.
+- Phone pushes from caves (a card waiting, someone at the door, an agent
+  done) open that cave in the web app when tapped.
 - Agents can work on your projects in `~/projects`. Their code runs in a
   container with a quarter of the machine's memory, and ADLC's rules and skills
   are there read-only. With agent cloud access (`agent_cloud`), each agent also
@@ -243,8 +261,8 @@ working when the laptop closes.
 - Whoever you are in caves can start and stop the machine's projects from it if
   that name is your login, or is listed in `DEVBOX_CAVES_OPERATORS`
   (comma-separated) in `~/.devbox/config.env`.
-- `ds doctor` checks that it runs, that caves and its sandbox image were
-  built together, and that a sandbox reaches neither the machine's AWS
+- `ds doctor` checks that it runs, that it answers on the tailnet, that caves
+  and its sandbox image were built together, and that a sandbox reaches neither the machine's AWS
   credentials, the tailnet nor the machine's own services, on a devbox with
   caves among its features. `devbox-caves sandbox-network` runs that last
   check alone and lists what a sandbox reaches. A firewall on caves' network

@@ -101,3 +101,22 @@
   module; the toolchain has OpenTofu (`tofu`), which caves applies previews
   with. A running preview costs about $0.018 an hour in ap-south-1 (Fargate,
   a quarter vCPU and half a GB, and its public IPv4 address).
+- caves installs itself on a devbox made with it: `ds apply` (from
+  `install.sh`) starts the new `caves-install` user service, which runs
+  `devbox-caves install` in the background and then starts caves, once
+  caves' private repository can be cloned; on a new devbox that is right
+  after `ds setup`'s GitHub sign-in, whose caves step now starts the install
+  instead of asking. `ds status`, `ds doctor` and `ds setup` say while it
+  runs or how it failed; the build's output is kept in
+  `~/.devbox/logs/caves-build.log`. `devbox-caves install` runs one at a
+  time, clones with `git` when `gh` is signed out, and never prompts for a
+  password.
+- caves on the tailnet: `devbox-caves serve` starts caves with `--tailscale`
+  (and `--tailscale-owner`, where caves takes it) once Tailscale is up, so
+  its web app is at `http://devbox:7421` from the laptop and the phone, where
+  each person is their Tailscale login and the devbox's own Tailscale
+  account is its developer. Linked at the top of `http://devbox` and under
+  the projects in `ds`; `ds doctor` checks it answers there.
+  `DEVBOX_CAVES_TAILSCALE=off` keeps it on the machine only.
+- `ds notify --click <link>`: tapping the push opens the link; caves' pushes
+  open the cave they are about.

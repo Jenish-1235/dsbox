@@ -183,38 +183,41 @@ func signedIn(ctx context.Context, cli string) bool {
 	return err == nil
 }
 
-// caves installs caves if it isn't, then offers the model sign-in.
+// caves has caves installed if it isn't, then offers the model sign-in.
 func (r setupRun) caves(ctx context.Context) ([]setup.Result, error) {
-	install, err := r.installCaves(ctx)
-	if err != nil {
-		return []setup.Result{install}, err
-	}
+	install := r.installCaves(ctx)
 	signIn, err := r.modelSignIn(ctx)
 	return []setup.Result{install, signIn}, err
 }
 
-func (r setupRun) installCaves(ctx context.Context) (setup.Result, error) {
+// installCaves starts caves' install in the background when caves isn't
+// installed: it needs nobody, so nothing is asked, and the steps after it
+// go on while it builds.
+func (r setupRun) installCaves(ctx context.Context) setup.Result {
 	res := setup.Result{Name: "caves install", Step: setup.Caves}
-	if exists(filepath.Join(r.l.Bin(), "caves")) {
+	if cavesInstalled(r.l) {
 		r.out.OK("caves is installed (devbox-caves install updates it)")
-		return done(res, setup.Done, "installed"), nil
+		return done(res, setup.Done, "installed")
 	}
 	devboxCaves := filepath.Join(r.l.Bin(), "devbox-caves")
 	if !exists(devboxCaves) {
 		r.out.Fail("%s is missing", r.l.Pretty(devboxCaves))
 		r.out.Hint("ds update installs it")
-		return done(res, setup.Failed, "devbox-caves is missing"), nil
+		return done(res, setup.Failed, "devbox-caves is missing")
 	}
-	yes, err := confirm(ctx, "Install caves now?",
-		"devbox-caves install builds caves and its sandbox image (a few minutes),\nthen starts it.", true)
-	if err != nil || !yes {
-		return r.skip(res, "not installed"), err
+	switch bg := backgroundInstall(ctx); {
+	case bg.Running:
+		r.out.OK("caves is being installed in the background, since %s", bg.At)
+		r.out.Hint("%s follows it; ds status says when it's done", followInstall)
+		return done(res, setup.Done, "installing in the background")
+	case bg.Failed:
+		r.out.Warn("The last install failed at %s (journalctl --user -u caves-install); trying again", bg.At)
 	}
-	if err := sysexec.Interactive(ctx, devboxCaves, "install"); err != nil {
+	if err := sysexec.Run(ctx, "", os.Stdout, os.Stderr, devboxCaves, "install", "--background"); err != nil {
 		r.out.Fail("%v", err)
-		return done(res, setup.Failed, "the install failed"), nil
+		return done(res, setup.Failed, "the install didn't start")
 	}
-	return done(res, setup.Done, "installed"), nil
+	return done(res, setup.Done, "installing in the background")
 }
 
 // Answers to the model sign-in question.
