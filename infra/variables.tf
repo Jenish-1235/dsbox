@@ -96,8 +96,16 @@ variable "agent_vpc_cidr" {
   description = "The agents' VPC's address range, used only with agent_cloud. It must not overlap networks the agents' resources need to reach."
   type        = string
   default     = "10.42.0.0/16"
+  # AWS takes VPCs from /16 to /28 and no subnet smaller than /28; agents.tf
+  # cuts the range into subnets four bits smaller, so /16 to /24. AWS also
+  # wants it written from its network address (10.42.0.0/16, not 10.42.1.0/16).
   validation {
-    condition     = can(cidrhost(var.agent_vpc_cidr, 0)) && tonumber(split("/", var.agent_vpc_cidr)[1]) <= 24
-    error_message = "agent_vpc_cidr must be an IPv4 range of /24 or larger, such as 10.42.0.0/16."
+    condition = try(
+      cidrhost(var.agent_vpc_cidr, 0) == split("/", var.agent_vpc_cidr)[0] &&
+      can(regex("^[0-9.]+/[0-9]+$", var.agent_vpc_cidr)) &&
+      contains(range(16, 25), tonumber(split("/", var.agent_vpc_cidr)[1])),
+      false
+    )
+    error_message = "agent_vpc_cidr must be an IPv4 range from /16 to /24 that starts at its network address, such as 10.42.0.0/16."
   }
 }
