@@ -119,3 +119,38 @@ resource "aws_iam_role_policy" "devbox_assumes_agent_roles" {
     }]
   })
 }
+
+# What caves serve reads to show each agent's trail to the machine's
+# operators: the agents' tagged resources, as the read-only role (AWS's
+# ViewOnlyAccess lists them by service, not by tag) ...
+resource "aws_iam_role_policy" "agent_read_only_tags" {
+  count = local.agents
+  name  = "find-tagged-resources"
+  role  = aws_iam_role.agent_read_only[0].name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["tag:GetResources"]
+      Resource = "*"
+    }]
+  })
+}
+
+# ... and what agents cost, by their `caves:agent` tag, as the instance role:
+# ADLC's read-only policy refuses all of Cost Explorer, and agents must not
+# see the account's bill. Each Cost Explorer request is billed ($0.01); caves
+# asks at most once an hour, when an operator asks.
+resource "aws_iam_role_policy" "devbox_reads_agent_costs" {
+  count = local.agents
+  name  = "read-agent-costs"
+  role  = aws_iam_role.devbox.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ce:GetCostAndUsage", "ce:ListCostAllocationTags"]
+      Resource = "*"
+    }]
+  })
+}
