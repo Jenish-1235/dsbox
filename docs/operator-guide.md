@@ -70,6 +70,8 @@ The file name is the devbox name, which is also the OpenTofu workspace.
 | `snapshot_retain_days` | `7` | Snapshots kept |
 | `monthly_budget_usd` | `250` | Budget alert threshold for the account (80% actual, 100% forecast) |
 | `instance_admin` | `false` | Gives the instance role `AdministratorAccess` on the account. See the security model in the [README](../README.md#security-model) |
+| `agent_cloud` | `false` | Agent cloud access: two roles agents on the devbox assume (`<hostname>-<owner>-agent-read-only`, and `-agent-sandbox`, which creates and changes but never deletes; ADLC's policies) and a VPC of their own for what they create. No NAT gateway, so it costs nothing by itself |
+| `agent_vpc_cidr` | `10.42.0.0/16` | The agents' VPC's address range, with `agent_cloud` |
 
 ### 2. Apply
 

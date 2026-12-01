@@ -188,6 +188,11 @@ safer choice. Details: [docs/internals.md](docs/internals.md#publishing-github-o
 - **Containers can't use the instance role.** IMDSv2 is required with a hop
   limit of 1, so processes in Docker containers can't fetch the role's
   credentials.
+- **Agent cloud access is off by default.** With `agent_cloud`, agents reach
+  AWS only through two roles the instance role may assume: one that reads no
+  data, and one that creates and changes but never deletes (ADLC's policies),
+  with a VPC of their own, apart from the devbox's. The instance role gets no
+  more than that.
 - **`instance_admin` is off by default.** Turning it on gives the instance role
   `AdministratorAccess` on the account: anything running on the VM outside a
   container, agents included, can then manage the account.

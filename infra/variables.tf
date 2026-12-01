@@ -85,3 +85,19 @@ variable "instance_admin" {
   type        = bool
   default     = false
 }
+
+variable "agent_cloud" {
+  description = "Give agents on the devbox AWS access through two roles (read-only, and create-but-never-delete) and a VPC of their own in this account. Off by default."
+  type        = bool
+  default     = false
+}
+
+variable "agent_vpc_cidr" {
+  description = "The agents' VPC's address range, used only with agent_cloud. It must not overlap networks the agents' resources need to reach."
+  type        = string
+  default     = "10.42.0.0/16"
+  validation {
+    condition     = can(cidrhost(var.agent_vpc_cidr, 0)) && tonumber(split("/", var.agent_vpc_cidr)[1]) <= 24
+    error_message = "agent_vpc_cidr must be an IPv4 range of /24 or larger, such as 10.42.0.0/16."
+  }
+}
