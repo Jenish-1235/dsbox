@@ -203,7 +203,9 @@ working when the laptop closes.
   `http://localhost:7421`.
 - Agents can work on your projects in `~/projects`. Their code runs in a
   container with a quarter of the machine's memory, and ADLC's rules and skills
-  are there read-only.
+  are there read-only. With agent cloud access (`agent_cloud`), each agent also
+  gets AWS credentials of its own: it can create and change, never delete, in
+  the agents' VPC, and the account's audit trail names the agent.
 - Whoever you are in caves can start and stop the machine's projects from it if
   that name is your login, or is listed in `DEVBOX_CAVES_OPERATORS`
   (comma-separated) in `~/.devbox/config.env`.
