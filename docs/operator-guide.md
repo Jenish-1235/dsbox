@@ -194,7 +194,8 @@ git clone https://github.com/Jenish-1235/dsbox.git /root/dsbox
 
 `--user` is required on a fresh machine; later runs default to the one
 account that has `~/.devbox`. The script creates the account, installs
-packages, Docker, Tailscale, the memory guard and `/etc/devbox/devbox.env`,
+packages, Docker, the firewall that keeps caves' sandboxes off the machine
+and the tailnet, Tailscale, the memory guard and `/etc/devbox/devbox.env`,
 and runs `provision/user.sh` as the developer (mise and its tools, Rust,
 Claude Code, the ADLC clone). Steps and options are in
 [provision/README.md](../provision/README.md); `--help` lists the steps.

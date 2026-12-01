@@ -247,7 +247,9 @@ working when the laptop closes.
   built together, and that a sandbox reaches neither the machine's AWS
   credentials, the tailnet nor the machine's own services, on a devbox with
   caves among its features. `devbox-caves sandbox-network` runs that last
-  check alone and lists what a sandbox reaches.
+  check alone and lists what a sandbox reaches. A firewall on caves' network
+  keeps sandboxes to the internet and DNS; a devbox provisioned before it
+  needs `sudo ~/.devbox/src/provision/provision.sh --only sandboxnet` once.
 - `ds d` shows the agents' containers grouped by cave, with each agent's
   title and owner.
 

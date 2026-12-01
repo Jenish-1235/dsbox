@@ -33,6 +33,7 @@ Steps, in order:
   user         the developer's account, in sudo, with zsh
   memguard     earlyoom stops a runaway dev server before memory runs out
   docker      Docker from Docker's apt repo, log rotation, docker group
+  sandboxnet   caves' sandboxes (bridge caves0) reach the internet, not this machine or the tailnet
   tailscale    Tailscale installed (logging in is up to you)
   linger       user services keep running without a login session
   config       /etc/devbox/devbox.env from the repo
@@ -42,7 +43,7 @@ Steps, in order:
 EOF
 }
 
-steps=(disk autoupdates upgrade swap sysctl packages gh user memguard docker datadirs tailscale linger config names user-tools)
+steps=(disk autoupdates upgrade swap sysctl packages gh user memguard docker sandboxnet datadirs tailscale linger config names user-tools)
 
 die() { printf 'provision: %s\n' "$*" >&2; exit 2; }
 
@@ -384,6 +385,51 @@ step_docker() {
   fi
   systemctl is-enabled --quiet docker 2>/dev/null || todo "start Docker at boot" systemctl enable --now docker
   in_group "$user" docker || todo "add $user to docker" usermod -aG docker "$user"
+}
+
+# --- sandboxnet: caves' sandboxes reach the internet only ---------------------------
+# devbox-sandbox-firewall (provision/sandbox-firewall.sh, which says why it is
+# an nftables table of its own) keeps what comes in on caves0, the bridge of
+# caves' Docker network, from this machine, the tailnet and private networks.
+# Its service loads the rules at boot, once the network is up (they read the
+# VPC resolver) and before Docker starts any container. Docker's and
+# Tailscale's restarts leave the table alone.
+
+start_sandbox_firewall() {
+  systemctl daemon-reload
+  systemctl enable --quiet devbox-sandbox-firewall
+  systemctl restart devbox-sandbox-firewall
+}
+
+step_sandboxnet() {
+  local bin=/usr/local/sbin/devbox-sandbox-firewall unit=/etc/systemd/system/devbox-sandbox-firewall.service
+  local want="[Unit]
+Description=devbox: caves' sandboxes (bridge caves0) reach the internet, not this machine, the tailnet or private networks
+After=network-online.target
+Wants=network-online.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=$bin
+
+[Install]
+WantedBy=multi-user.target docker.service"
+  local changed=0
+  installed nftables || todo "install nftables" apt_install nftables
+  if ! cmp -s "$here/sandbox-firewall.sh" "$bin"; then
+    todo "install $bin" copy_file "$here/sandbox-firewall.sh" "$bin" 0755
+    changed=1
+  fi
+  if ! same_content "$unit" "$want"; then
+    todo "add the devbox-sandbox-firewall service" write_file "$unit" 0644 "$want"
+    changed=1
+  fi
+  if ((changed)) || ! systemctl is-enabled --quiet devbox-sandbox-firewall 2>/dev/null ||
+    ! nft list table inet devbox-sandbox >/dev/null 2>&1; then
+    todo "load the rules, now and at every boot" start_sandbox_firewall
+  fi
 }
 
 # --- datadirs: everything big lives on the data disk ------------------------------

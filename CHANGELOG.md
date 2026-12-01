@@ -83,3 +83,9 @@
   credentials, the tailnet nor the machine's own services
   (`devbox-caves sandbox-network`, also run alone), and shows the line a
   component check prints.
+- Provision step `sandboxnet`: a firewall on `caves0`, the bridge of caves'
+  Docker network `caves-sandbox`, keeps its sandboxes from this machine, the
+  tailnet, the VPC and other private networks; they reach the internet and
+  the VPC's DNS. Loaded at boot before Docker starts (`devbox-sandbox-firewall`,
+  an nftables table of its own). `devbox-caves sandbox-network` checks
+  `caves-sandbox` once it exists, and names the network it checked.
