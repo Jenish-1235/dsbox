@@ -71,6 +71,7 @@ On the operator's machine:
 - The AWS CLI and its Session Manager plugin
 - [OpenTofu](https://opentofu.org) 1.8 or later
 - [just](https://just.systems) and jq
+- Go, which `just new-devbox` is written in
 
 Also a Tailscale account: the devbox joins the developer's tailnet.
 
@@ -95,19 +96,28 @@ git clone https://github.com/Jenish-1235/dsbox.git
 cd dsbox
 ```
 
-1. **Describe the devbox.** Per-devbox values live in a private ops folder,
-   `$DEVBOX_OPS`, set in the environment or in a `.env` file in the repo root.
-   The default is `.ops/` in the repo, which is gitignored.
+1. **Describe the devbox.**
 
    ```sh
-   mkdir -p .ops/envs
-   cp infra/envs/example.tfvars .ops/envs/alex.tfvars   # then edit it
+   just new-devbox
    ```
 
-   The file name is the devbox name and its OpenTofu workspace. `owner` is
-   the developer's Linux user name.
+   It asks for the devbox's name (also its tfvars file and OpenTofu
+   workspace), the developer's Linux user name (`owner`), the AWS profile
+   and region, the alert email, the size, a monthly budget, and the features:
+   caves, ADLC and phone pushes start on; GitLab, agent cloud access and
+   deploy previews start off. It checks the account the profile reaches with
+   `aws sts get-caller-identity`, and writes `$DEVBOX_OPS/envs/alex.tfvars`.
+   No keys are asked or written: each is asked on the devbox that uses it.
 
-2. **Create it.**
+   Per-devbox values live in a private ops folder, `$DEVBOX_OPS`, set in the
+   environment or in a `.env` file in the repo root. The default is `.ops/`
+   in the repo, which is gitignored. By hand instead, copy
+   `infra/envs/example.tfvars` to `$DEVBOX_OPS/envs/alex.tfvars` and edit it.
+
+2. **Create it.** `just new-devbox` offers to plan, shows what the plan
+   creates, and applies only after a yes (No is the default). The same by
+   hand:
 
    ```sh
    just infra-init          # once per checkout
@@ -248,7 +258,7 @@ detection, project links and notifications work is in
 | `components/` | What `ds` installs and checks for the developer: `shell`, `tmux`, `toolchain`, `updates`, `web`, `restore`, `welcome`, `claude` |
 | `config/devbox.env` | Non-secret machine settings |
 | `provision/` | `provision.sh` (root) and `user.sh` (the developer's tools); see [provision/README.md](provision/README.md) |
-| `infra/` | OpenTofu, one workspace per devbox; `envs/example.tfvars` is the template |
+| `infra/` | OpenTofu, one workspace per devbox; `envs/example.tfvars` is the template, and `new-devbox/` is `just new-devbox` |
 | `laptop/` | Screenshot paste helpers for Windows and macOS |
 | `scripts/` | `vm-run.sh` (run a command on a devbox over SSM) and the shell lint list |
 | `install.sh` | Clones the repo into `~/.devbox/src`, builds `ds` and applies the components |

@@ -38,3 +38,8 @@ output "agent_network" {
     subnet_ids = aws_subnet.agents[*].id
   } : null
 }
+
+output "features" {
+  description = "What ds setup offers on the devbox, agent-cloud included when agent_cloud is on."
+  value       = local.machine_features
+}

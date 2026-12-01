@@ -13,6 +13,7 @@ also `alex`.
   costs and permissions apart; the budget alert covers the whole account.
 - The AWS CLI and its Session Manager plugin.
 - OpenTofu 1.8 or later, just, and jq.
+- Go, for `just new-devbox`.
 - Access to the Tailscale admin console of the developer's tailnet.
 
 ## The ops folder
@@ -24,7 +25,7 @@ gitignored.
 
 ```
 $DEVBOX_OPS/
-  envs/<name>.tfvars    one per devbox (copy infra/envs/example.tfvars)
+  envs/<name>.tfvars    one per devbox (just new-devbox, or copy infra/envs/example.tfvars)
   state/                OpenTofu local state, one workspace per devbox
   <name>.tfplan         the plan saved by just infra-plan
 ```
@@ -44,7 +45,86 @@ on its own):
 
 ## Creating a devbox
 
+`just new-devbox` asks for everything steps 1 and 2 need, then plans and
+creates the devbox after a yes. Steps 1 and 2 below are the same by hand.
+
+### The quick way: just new-devbox
+
+From the repo:
+
+```sh
+just new-devbox
+```
+
+It asks one screen at a time and checks each answer before going on:
+
+| Question | Offered | Checked |
+|---|---|---|
+| Devbox name | | 1 to 63 lowercase letters, digits and `-`, not `default`: it names the tfvars file and the OpenTofu workspace, and is safe as a hostname |
+| Developer's Linux user name (`owner`) | | What `provision.sh --user` takes, at most 32 characters, not `root` |
+| AWS profile | `$AWS_PROFILE`, else the first | Picked from `~/.aws/config` and `~/.aws/credentials` (`AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` too) |
+| AWS region | The profile's region | Shaped like `eu-west-1` |
+| Alert email | | A bare address, such as `alex@example.com` |
+| Instance type | `r7i.xlarge` | Shaped like an EC2 type; the plan checks the region offers it |
+| Data disk, GiB | `500` | A whole number from 1 to 16384 |
+| Monthly budget, US dollars | `250` | A whole number, at least 1 |
+| Features | caves, ADLC, phone pushes | Deploy previews need agent cloud access |
+| Agents' VPC range, only with agent cloud access | `10.42.0.0/16` | IPv4, `/16` to `/24`, written from its network address |
+
+After the region it runs `aws sts get-caller-identity` with the profile: the
+account it reaches becomes `expected_account_id`. A profile that doesn't work
+stops it there, with the fix (`aws sso login --profile <p>` for IAM Identity
+Center, `aws configure --profile <p>` for keys).
+
+Then it shows a summary and writes `$DEVBOX_OPS/envs/<name>.tfvars`. An
+existing file is replaced only after a yes (No is the default). It offers to
+plan: `just infra-init` first when this checkout's OpenTofu isn't set up for
+the ops folder, then `just infra-plan <name>`, which reads AWS and creates
+nothing. It lists what the plan creates and asks before
+`just infra-apply <name>`. Applying creates billable resources, so No is the
+default; `just infra-apply <name>` later does the same. Then go on at
+[3. Provision](#3-provision).
+
+The features, one line each in the form:
+
+| Feature | Default | In the tfvars |
+|---|---|---|
+| caves: cloud agents in a shared room on the devbox | on | `features` |
+| ADLC: team rules, skills and templates for agents | on | `features` |
+| Phone pushes when an agent is done or needs you | on | `features` |
+| GitLab as well as GitHub | off | `features` |
+| Agent cloud access: agents' own AWS roles and VPC, in this account | off | `agent_cloud`, `agent_vpc_cidr` |
+| Deploy previews to AWS (needs agent cloud access) | off | `features` |
+
+No keys or logins are asked here, and none go in the tfvars: each belongs to
+the devbox that uses it, and is asked there, only for the features turned on.
+Agent cloud access creates resources, so it is OpenTofu's `agent_cloud`; the
+others are set up on the machine, so they go in `features`. On first boot
+cloud-init writes them to `/etc/devbox/features.env`
+(`DEVBOX_FEATURES=caves,adlc,pushes`, with `agent-cloud` when it is on), for
+the devbox's own setup at the developer's first login (`ds setup`, still to
+come). cloud-init runs once, so a later change to `features` doesn't reach a
+running machine.
+
+The other variables (`timezone`, `hostname`, snapshots, `instance_admin`)
+keep their defaults; to change one, edit the tfvars (see the table below)
+and plan again.
+
+For scripts and tests, `--no-input` takes every answer from flags, asks
+nothing, and never applies:
+
+```sh
+just new-devbox --no-input --name alex --owner alex --profile devbox-alex \
+  --email alex@example.com --features caves,adlc,pushes,agent-cloud --plan
+```
+
+`--plan` runs the init (when needed) and the plan; `--overwrite` replaces an
+existing tfvars file. Without `--no-input`, the same flags fill in the
+form's answers beforehand. `just new-devbox --help` lists them.
+
 ### 1. Write the tfvars
+
+By hand, without `just new-devbox`:
 
 ```sh
 mkdir -p .ops/envs        # or "$DEVBOX_OPS/envs"
@@ -71,7 +151,8 @@ The file name is the devbox name, which is also the OpenTofu workspace.
 | `monthly_budget_usd` | `250` | Budget alert threshold for the account (80% actual, 100% forecast) |
 | `instance_admin` | `false` | Gives the instance role `AdministratorAccess` on the account. See the security model in the [README](../README.md#security-model) |
 | `agent_cloud` | `false` | Agent cloud access: two roles agents on the devbox assume (`<hostname>-<owner>-agent-read-only`, and `-agent-sandbox`, which creates and changes but never deletes; ADLC's policies) and a VPC of their own for what they create. No NAT gateway, so it costs nothing by itself |
-| `agent_vpc_cidr` | `10.42.0.0/16` | The agents' VPC's address range, with `agent_cloud` |
+| `agent_vpc_cidr` | `10.42.0.0/16` | The agents' VPC's address range, with `agent_cloud`: IPv4, `/16` to `/24`, written from its network address |
+| `features` | `["caves", "adlc", "pushes"]` | What the devbox's own setup offers at the developer's first login: `caves`, `adlc`, `pushes`, `gitlab`, `deploy-previews` (which needs `agent_cloud`). Written to `/etc/devbox/features.env` on first boot |
 
 ### 2. Apply
 
