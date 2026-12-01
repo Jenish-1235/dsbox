@@ -258,16 +258,22 @@ func componentSection(ctx context.Context, l layout.Layout, c component.Componen
 // user bus, say) can't stall doctor or ds status.
 var checkTimeout = 10 * time.Second
 
+// runCheck runs chk; the last line it prints on stdout, if any, is the
+// result's detail.
 func runCheck(ctx context.Context, chk component.Check, env []string) Result {
 	cctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
+	out, ok := sysexec.ShellEnvOutput(cctx, env, chk.Run)
+	detail := out[strings.LastIndex(out, "\n")+1:]
 	switch {
-	case sysexec.ShellEnv(cctx, env, chk.Run):
-		return Result{Name: chk.Name, Level: OK}
+	case ok:
+		return Result{Name: chk.Name, Level: OK, Detail: detail}
 	case errors.Is(cctx.Err(), context.DeadlineExceeded):
 		return Result{Name: chk.Name, Level: Warn, Detail: "no answer within " + checkTimeout.String(), Fix: chk.Fix}
-	default:
+	case detail == "":
 		return Result{Name: chk.Name, Level: Warn, Detail: "not yet", Fix: chk.Fix}
+	default:
+		return Result{Name: chk.Name, Level: Warn, Detail: detail, Fix: chk.Fix}
 	}
 }
 
