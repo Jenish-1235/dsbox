@@ -1,5 +1,9 @@
 DEVBOX CHEATSHEET                                  (ds cheat · http://devbox)
 
+First login (and any time after)
+  ds setup                    sign in to GitHub (and GitLab), set up caves, its model key and phone pushes
+  ds setup <step>             just one: github, gitlab, caves, pushes, adlc, agent-cloud, deploy-previews
+
 Projects
   ds                          your projects and their links
   ds new                      pick a template (or "empty") and a name; it starts in seconds
@@ -36,6 +40,7 @@ Inside a project
 
 caves (agents in a shared room)
   devbox-caves install        build caves and start it; run again to update
+  ds setup caves              install it if needed, and type a model key (kept in ~/.devbox/secrets, 0600)
   caves                       the terminal app; or ssh -L 7421:127.0.0.1:7421 devbox, then http://localhost:7421
 
 Claude Code
