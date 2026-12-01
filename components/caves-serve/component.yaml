@@ -30,6 +30,10 @@ checks:
   - name: caves running
     run: systemctl --user is-active --quiet caves-serve.service
     fix: until caves is installed, the next check says how its install is going; after, journalctl --user -u caves-serve -n 20 shows why it stopped
+  # H2: the web app on the tailnet, at the link the devbox page shows.
+  - name: caves on the tailnet
+    run: ~/.devbox/bin/devbox-caves tailnet
+    fix: tailscale up (once), then systemctl --user restart caves-serve; DEVBOX_CAVES_TAILSCALE=off in ~/.devbox/config.env keeps it on this machine only
   - name: caves and its sandbox image built together
     run: ~/.devbox/bin/devbox-caves status
     fix: devbox-caves install
