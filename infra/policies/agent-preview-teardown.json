@@ -1,0 +1,72 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LookAtPreviews",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSecurityGroupRules",
+        "ec2:DescribeNetworkInterfaces",
+        "ecs:DescribeClusters",
+        "ecs:DescribeServices",
+        "ecs:DescribeTaskDefinition",
+        "ecs:DescribeTasks",
+        "ecs:ListTasks",
+        "ecs:ListTagsForResource",
+        "ecr:DescribeRepositories",
+        "ecr:DescribeImages",
+        "ecr:ListImages"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StopAndRemovePreviewServices",
+      "Effect": "Allow",
+      "Action": [
+        "ecs:UpdateService",
+        "ecs:DeleteService"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/caves:devbox": "${aws:PrincipalTag/caves:devbox}"
+        },
+        "Null": {
+          "aws:ResourceTag/caves:preview": "false"
+        }
+      }
+    },
+    {
+      "Sid": "RemovePreviewSecurityGroups",
+      "Effect": "Allow",
+      "Action": "ec2:DeleteSecurityGroup",
+      "Resource": "arn:aws:ec2:*:*:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/caves:devbox": "${aws:PrincipalTag/caves:devbox}"
+        },
+        "ArnLike": {
+          "ec2:Vpc": "arn:aws:ec2:*:*:vpc/${aws:PrincipalTag/caves:vpc}"
+        },
+        "Null": {
+          "aws:ResourceTag/caves:preview": "false"
+        }
+      }
+    },
+    {
+      "Sid": "RemovePreviewImages",
+      "Effect": "Allow",
+      "Action": "ecr:BatchDeleteImage",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/caves:devbox": "${aws:PrincipalTag/caves:devbox}",
+          "aws:ResourceTag/caves:previews": "images"
+        }
+      }
+    }
+  ]
+}

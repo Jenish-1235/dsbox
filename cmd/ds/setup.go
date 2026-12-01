@@ -144,7 +144,7 @@ func (r setupRun) step(ctx context.Context, s setup.Step) ([]setup.Result, error
 	case setup.AgentCloud:
 		return []setup.Result{r.agentCloud(ctx)}, nil
 	case setup.DeployPreviews:
-		return []setup.Result{r.deployPreviews()}, nil
+		return []setup.Result{r.deployPreviews(ctx)}, nil
 	}
 	return nil, fmt.Errorf("no step %q", s)
 }
@@ -411,10 +411,24 @@ func flagValue(lines, flag string) string {
 }
 
 // deployPreviews only reports: previews are infrastructure made with the
-// machine.
-func (r setupRun) deployPreviews() setup.Result {
-	r.out.OK("Made with the machine (just new-devbox); nothing to set up here")
-	return setup.Result{Name: setup.DeployPreviews.Title(), Step: setup.DeployPreviews, Status: setup.Done, Detail: "with the machine"}
+// machine (infra/previews.tf), and caves deploys them once devbox-caves
+// passes it the teardown role and ADLC's module.
+func (r setupRun) deployPreviews(ctx context.Context) setup.Result {
+	res := setup.Result{Name: setup.DeployPreviews.Title(), Step: setup.DeployPreviews}
+	devboxCaves := filepath.Join(r.l.Bin(), "devbox-caves")
+	if !exists(devboxCaves) {
+		r.out.Fail("%s is missing", r.l.Pretty(devboxCaves))
+		r.out.Hint("ds update installs it")
+		return done(res, setup.Failed, "devbox-caves is missing")
+	}
+	flags, err := sysexec.Output(ctx, "", devboxCaves, "aws-flags")
+	if err != nil || flagValue(flags, "--aws-preview-role") == "" {
+		r.out.Fail("caves deploys no previews: the teardown role can't be assumed from here, or ADLC has no fargate-preview module")
+		r.out.Hint("the operator adds deploy-previews to features (with agent_cloud = true) and applies it; ds update brings ADLC up to date; then systemctl --user restart caves-serve")
+		return done(res, setup.Failed, "previews not set up")
+	}
+	r.out.OK("caves deploys previews, and removes them with %s", flagValue(flags, "--aws-preview-role"))
+	return done(res, setup.Done, "previews with the machine")
 }
 
 // summary lists what is set up, what was left for later, and what failed,

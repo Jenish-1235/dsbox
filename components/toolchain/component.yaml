@@ -14,6 +14,7 @@ requires:
   - { cmd: cargo, install: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y" }
   - docker
   - { cmd: just, install: mise use -g just@latest }
+  - { cmd: tofu, install: mise use -g opentofu@latest }
   - { cmd: glab, install: mise use -g glab@latest }
   - { cmd: gitleaks, install: mise use -g gitleaks@latest }
   - gh
