@@ -121,8 +121,7 @@ step "ds setup"
 ds_in "$H" setup
 wait_for "Sign in to GitHub now?" && show "GitHub, real gh signed out"
 keys n
-wait_for "Install caves now?" && keys n
-wait_for "Sign caves in to a model" && show "caves: install left for later, model sign-in"
+wait_for "Sign caves in to a model" && show "caves: installing in the background (fake), with no question; model sign-in"
 keys Enter
 wait_for "Provider" && keys Enter
 wait_for "API key" && keys -l "$KEY"
@@ -143,14 +142,12 @@ step "grep systemctl calls (restart must not be among them)"
 grep '^systemctl' "$LOG"
 
 echo
-echo "=== 2. Run again: GitHub login and caves install accepted (fakes), the key kept"
+echo "=== 2. Run again: GitHub login accepted (fake), caves installed (fake), the key kept"
 fake_cli gh
 step "ds setup"
 ds_in "$H" setup
 wait_for "Sign in to GitHub now?" && keys Enter
-wait_for "Install caves now?" && show "GitHub signed in by the (fake) gh auth login"
-keys Enter
-wait_for "Add or replace a key for caves?" && show "caves installed (fake); the saved key named by provider only"
+wait_for "Add or replace a key for caves?" && show "GitHub signed in by the (fake) gh auth login; caves installed (fake); the saved key named by provider only"
 keys Enter
 wait_for "Turn on phone pushes now?" && keys n
 wait_for "[ds exited" && show "the end"
@@ -173,7 +170,6 @@ show "pushes off, GitLab on"
 keys Enter
 wait_for "Sign in to GitLab now?" && show "GitHub already signed in (fake), GitLab asked"
 keys n
-wait_for "Install caves now?" && keys n
 wait_for "Sign caves in to a model" && keys Down Enter
 wait_for "[ds exited" && show "the end: ADLC missing in this home"
 step "cat ~/.devbox/state/features.env"
