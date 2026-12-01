@@ -52,3 +52,15 @@
   VPC of their own in the same account. The instance role may assume only them.
 - caves on a machine with `agent_cloud`: `devbox-caves serve` passes the agent
   roles and region, so each agent's sandbox gets AWS credentials of its own.
+- `just new-devbox`: asks about a new devbox (its name, the developer's user
+  name, the AWS profile and region, the alert email, the size, a budget and
+  the features), checks the profile with `aws sts get-caller-identity`, writes
+  `$DEVBOX_OPS/envs/<name>.tfvars` (an existing one only after a yes), plans,
+  and applies only after a yes (No is the default). No keys are asked or
+  written. `--no-input` takes the answers from flags, for scripts, and never
+  applies.
+- `features` in the tfvars (`caves`, `adlc` and `pushes` by default; also
+  `gitlab`, and `deploy-previews`, which needs `agent_cloud`): written to
+  `/etc/devbox/features.env` on first boot, for the devbox's own setup.
+- `agent_vpc_cidr` refuses ranges AWS can't take: IPv4, `/16` to `/24`,
+  written from its network address.

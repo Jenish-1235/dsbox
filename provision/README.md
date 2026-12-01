@@ -27,7 +27,8 @@ changing it.
 
 ## Fresh VM
 
-1. **cloud-init** (from `infra/`) sets the hostname and mounts the data disk
+1. **cloud-init** (from `infra/`) sets the hostname, writes the operator's
+   chosen features to `/etc/devbox/features.env`, and mounts the data disk
    (`/data`, with `/home`, `/var/lib/docker` and `/var/lib/containerd` bound
    onto it).
 2. **provision.sh**, as root (from `just vm-shell <name>`, then `sudo -i`):
