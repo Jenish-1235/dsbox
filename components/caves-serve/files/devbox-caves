@@ -11,7 +11,8 @@
 #       and the model keys from ds setup caves in its environment.
 #   devbox-caves aws-flags
 #       The AWS flags serve passes, one per line: nothing when the agent roles
-#       can't be assumed from this machine (ds setup agent-cloud reports it).
+#       can't be assumed from this machine (ds setup agent-cloud reports it),
+#       and the deploy-preview flags when previews are set up too.
 #   devbox-caves status
 #       Whether the installed caves and the sandbox image are one build.
 #   devbox-caves sandbox-network [<docker network>]
@@ -150,6 +151,13 @@ aws_flags() {
   aws sts assume-role --role-arn "$role-sandbox" --role-session-name devbox-caves-check \
     --duration-seconds 900 --region "$region" >/dev/null 2>&1 || return 0
   printf '%s\n' --aws-sandbox-role "$role-sandbox" --aws-read-only-role "$role-read-only" --aws-region "$region"
+  # Deploy previews (infra/previews.tf): the role the devbox removes them
+  # with, and ADLC's module they are made from, when both are here.
+  local module=$HOME/.devbox/adlc/infra/modules/fargate-preview
+  [[ -d $module ]] || return 0
+  aws sts assume-role --role-arn "$role-preview-teardown" --role-session-name devbox-caves-check \
+    --duration-seconds 900 --region "$region" >/dev/null 2>&1 || return 0
+  printf '%s\n' --aws-preview-role "$role-preview-teardown" --preview-module "$module"
 }
 
 serve() {
