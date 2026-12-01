@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `devbox-caves install` also builds caves' React web app (`make web`, which
+  needs Node on PATH) when the caves being installed has one.
 - First public release of dsbox, under the MIT licence.
 - Artifact hub at `https://artifacts.devbox`: `ds artifact submit <file.html>
   --title "…"` keeps a self-contained HTML artifact (design doc, report,

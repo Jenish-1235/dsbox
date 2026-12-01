@@ -120,14 +120,21 @@ update_checkout() {
   git -C "$checkout" checkout --quiet --detach FETCH_HEAD
 }
 
-# Build the image and the binary from one checkout; install only once both
-# are built, so a failed build leaves the running caves as it was.
+# Build the image, the web app (when this caves has one) and the binary from
+# one checkout; install only once all are built, so a failed build leaves the
+# running caves as it was.
 build_and_install() {
   local from=$1
   printf 'Building caves %s and its sandbox image (a few minutes the first time)\n' \
     "$(git -C "$from" describe --always --dirty)"
   mkdir -p "$(dirname "$build_log")"
-  if ! (cd "$from" && make -s sandbox-image && cargo build --quiet --release -p uh-cli --bin caves) >"$build_log" 2>&1; then
+  # A caves with the React web app embeds it at compile time: build it first.
+  local web=true
+  if grep -q '^web:' "$from/Makefile" 2>/dev/null; then
+    command -v node >/dev/null || die "caves' web app needs Node 20 or later on PATH (mise use -g node@lts)"
+    web="make -s web"
+  fi
+  if ! (cd "$from" && make -s sandbox-image && $web && cargo build --quiet --release -p uh-cli --bin caves) >"$build_log" 2>&1; then
     tail -n 30 "$build_log" >&2
     die "the build failed; the installed caves is unchanged (the whole output: $build_log)"
   fi
