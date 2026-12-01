@@ -243,8 +243,11 @@ working when the laptop closes.
 - Whoever you are in caves can start and stop the machine's projects from it if
   that name is your login, or is listed in `DEVBOX_CAVES_OPERATORS`
   (comma-separated) in `~/.devbox/config.env`.
-- `ds doctor` checks that it runs, and that caves and its sandbox image were
-  built together, on a devbox with caves among its features.
+- `ds doctor` checks that it runs, that caves and its sandbox image were
+  built together, and that a sandbox reaches neither the machine's AWS
+  credentials, the tailnet nor the machine's own services, on a devbox with
+  caves among its features. `devbox-caves sandbox-network` runs that last
+  check alone and lists what a sandbox reaches.
 - `ds d` shows the agents' containers grouped by cave, with each agent's
   title and owner.
 
