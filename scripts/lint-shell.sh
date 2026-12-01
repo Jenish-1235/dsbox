@@ -4,4 +4,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 shellcheck install.sh scripts/*.sh provision/*.sh laptop/mac/*.sh \
-  components/welcome/files/devbox-welcome components/claude/files/devbox-claude-hooks
+  components/welcome/files/devbox-welcome components/claude/files/devbox-claude-hooks \
+  components/caves-serve/files/devbox-caves

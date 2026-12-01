@@ -32,6 +32,10 @@ Inside a project
   just lint && just test      run before committing
   claude                      an agent that knows this machine and the project rules
 
+caves (agents in a shared room)
+  devbox-caves install        build caves and start it; run again to update
+  caves                       the terminal app; or ssh -L 7421:127.0.0.1:7421 devbox, then http://localhost:7421
+
 Claude Code
   Ctrl+Alt+V (laptop)         send the clipboard screenshot here; then Ctrl+V pastes its path into Claude
   ds inbox                    screenshots sent from the laptop, newest first (kept 7 days)

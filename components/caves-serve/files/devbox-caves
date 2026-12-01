@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# devbox-caves — install and run caves on a devbox: cloud agents in a shared
+# room, each in its own Docker sandbox (https://github.com/Sauhard74/caves).
+#
+#   devbox-caves install [--from <checkout>] [--no-restart]
+#       Build caves and its sandbox image from one commit and install them.
+#       Without --from, from ~/.devbox/caves, cloned and moved to
+#       DEVBOX_CAVES_REF. Restarts the caves-serve service unless told not to.
+#   devbox-caves serve
+#       Run caves serve with this machine's settings (the caves-serve service).
+#   devbox-caves status
+#       Whether the installed caves and the sandbox image are one build.
+#
+# Settings, in ~/.devbox/config.env or the environment:
+#   DEVBOX_CAVES_REPO       where caves comes from (default https://github.com/Sauhard74/caves)
+#   DEVBOX_CAVES_REF        the branch or tag to build (default main)
+#   DEVBOX_CAVES_OPERATORS  names that may run this machine's projects from caves,
+#                           besides your login, comma-separated
+set -euo pipefail
+
+checkout=$HOME/.devbox/caves
+bin=$HOME/.devbox/bin/caves
+stamp=$HOME/.devbox/state/caves.json
+image=caves-sandbox:dev
+service=caves-serve.service
+
+die() { printf 'devbox-caves: %s\n' "$*" >&2; exit 1; }
+
+load_settings() {
+  local file
+  for file in /etc/devbox/devbox.env "$HOME/.devbox/config.env"; do
+    # Both files are plain KEY=value lines (see config/devbox.env).
+    if [[ -r $file ]]; then
+      set -a
+      # shellcheck disable=SC1090
+      . "$file"
+      set +a
+    fi
+  done
+}
+
+# Clone caves on first use, then move the checkout to the wanted ref.
+update_checkout() {
+  local repo=${DEVBOX_CAVES_REPO:-https://github.com/Sauhard74/caves}
+  local ref=${DEVBOX_CAVES_REF:-main}
+  if [[ ! -d $checkout/.git ]]; then
+    # gh clones with the developer's login, so a private repository works too.
+    if [[ $repo == https://github.com/* ]] && command -v gh >/dev/null; then
+      gh repo clone "${repo#https://github.com/}" "$checkout" -- --quiet
+    else
+      git clone --quiet "$repo" "$checkout"
+    fi
+  fi
+  # FETCH_HEAD is the ref whether it names a branch or a tag.
+  git -C "$checkout" fetch --quiet origin "$ref"
+  git -C "$checkout" checkout --quiet --detach FETCH_HEAD
+}
+
+# Build the image and the binary from one checkout; install only once both
+# are built, so a failed build leaves the running caves as it was.
+build_and_install() {
+  local from=$1 log
+  log=$(mktemp)
+  printf 'Building caves %s and its sandbox image (a few minutes the first time)\n' \
+    "$(git -C "$from" describe --always --dirty)"
+  if ! (cd "$from" && make -s sandbox-image && cargo build --quiet --release -p uh-cli --bin caves) >"$log" 2>&1; then
+    tail -n 30 "$log" >&2
+    die "the build failed; the installed caves is unchanged"
+  fi
+  rm -f "$log"
+  install -D -m 755 "$from/target/release/caves" "$bin"
+  mkdir -p "$(dirname "$stamp")"
+  jq -n --arg commit "$(git -C "$from" describe --always --dirty)" \
+    --arg from "$from" \
+    --arg built "$(date -Iseconds)" \
+    --arg binary "$(sha256sum "$bin" | cut -d' ' -f1)" \
+    --arg image "$(docker image inspect -f '{{.Id}}' "$image")" \
+    '{commit: $commit, from: $from, built: $built, binary: $binary, image: $image}' >"$stamp"
+  printf 'Installed caves %s at %s\n' "$(jq -r .commit "$stamp")" "$bin"
+}
+
+install_caves() {
+  local from="" restart=1
+  while (($#)); do
+    case $1 in
+      --from) from=$(realpath "${2:?--from needs a caves checkout}"); shift 2 ;;
+      --no-restart) restart=0; shift ;;
+      *) die "unknown option $1 (devbox-caves install [--from <checkout>] [--no-restart])" ;;
+    esac
+  done
+  load_settings
+  if [[ -z $from ]]; then
+    update_checkout
+    from=$checkout
+  fi
+  build_and_install "$from"
+  if ((restart)) && systemctl --user is-enabled --quiet "$service" 2>/dev/null; then
+    systemctl --user restart "$service"
+    printf 'Restarted %s\n' "$service"
+  fi
+}
+
+# A quarter of the machine for each sandbox, between 1 and 16 GiB: one
+# runaway sandbox can't take the machine, and four busy ones can't overcommit it.
+sandbox_memory() {
+  local mib
+  mib=$(awk '/^MemTotal:/ { print int($2 / 1024 / 4) }' /proc/meminfo)
+  if ((mib < 1024)); then mib=1024; fi
+  if ((mib > 16384)); then mib=16384; fi
+  printf '%sm' "$mib"
+}
+
+serve() {
+  load_settings
+  local args=(serve --repos "${DEVBOX_PROJECTS_DIR:-$HOME/projects}" --sandbox-memory "$(sandbox_memory)" --operator "$USER")
+  local names name
+  IFS=, read -ra names <<<"${DEVBOX_CAVES_OPERATORS:-}"
+  for name in "${names[@]}"; do
+    if [[ -n $name ]]; then args+=(--operator "$name"); fi
+  done
+  # ADLC's rules and skills, read-only in every sandbox.
+  if [[ -d $HOME/.devbox/adlc ]]; then args+=(--sandbox-share "$HOME/.devbox/adlc"); fi
+  exec "$bin" "${args[@]}"
+}
+
+status() {
+  [[ -x $bin ]] || die "caves is not installed (devbox-caves install builds it)"
+  [[ -r $stamp ]] || die "$bin was not installed by devbox-caves (devbox-caves install)"
+  [[ $(sha256sum "$bin" | cut -d' ' -f1) == "$(jq -r .binary "$stamp")" ]] ||
+    die "$bin changed after devbox-caves built it (devbox-caves install)"
+  [[ $(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null) == "$(jq -r .image "$stamp")" ]] ||
+    die "$image is not the image built with this caves (devbox-caves install)"
+  printf 'caves %s and its sandbox image, built together %s\n' "$(jq -r .commit "$stamp")" "$(jq -r .built "$stamp")"
+}
+
+case ${1:-} in
+  install) shift; install_caves "$@" ;;
+  serve) serve ;;
+  status) status ;;
+  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] | serve | status" ;;
+esac

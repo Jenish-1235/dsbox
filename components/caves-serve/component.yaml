@@ -1,0 +1,27 @@
+name: caves-serve
+description: caves, cloud agents in a shared room each in its own Docker sandbox, served on 127.0.0.1:7421 (devbox-caves install builds it)
+os: linux
+requires:
+  - docker
+  - cargo
+  - make
+  - jq
+  - { cmd: caves, install: devbox-caves install }
+files:
+  - src: files/devbox-caves
+    dest: ~/.devbox/bin/devbox-caves
+  - src: files/caves-serve.service
+    dest: ~/.config/systemd/user/caves-serve.service
+# Building caves takes minutes, longer than a hook may run: devbox-caves
+# install does it. Until then the service's condition keeps it from starting.
+after_apply:
+  - systemctl --user daemon-reload
+  - systemctl --user enable caves-serve.service
+  - systemctl --user restart caves-serve.service
+checks:
+  - name: caves running
+    run: systemctl --user is-active --quiet caves-serve.service
+    fix: devbox-caves install builds it; journalctl --user -u caves-serve -n 20 shows why it stopped
+  - name: caves and its sandbox image built together
+    run: ~/.devbox/bin/devbox-caves status
+    fix: devbox-caves install
