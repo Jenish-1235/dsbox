@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/Jenish-1235/dsbox/internal/newdevbox"
 )
 
 // Component is one part of the machine setup, such as shell or tmux.
@@ -27,7 +29,10 @@ type Component struct {
 	Name        string `yaml:"name"`
 	Description string `yaml:"description"`
 	// OS limits the component to one operating system ("linux"); empty means any.
-	OS       string        `yaml:"os"`
+	OS string `yaml:"os"`
+	// Feature is the feature (DEVBOX_FEATURES) the component serves, if any:
+	// ds doctor leaves it unchecked on a devbox where that feature is off.
+	Feature  string        `yaml:"feature"`
 	Requires []Requirement `yaml:"requires"`
 	Files    []File        `yaml:"files"`
 	Checks   []Check       `yaml:"checks"`
@@ -132,6 +137,11 @@ func Load(dir string) (Component, error) {
 	}
 	if c.OS != "" && c.OS != "linux" && c.OS != "darwin" {
 		return Component{}, fmt.Errorf("%s: os must be linux or darwin, not %q", path, c.OS)
+	}
+	// A misspelt feature would never be on, and ds doctor would quietly skip
+	// the component everywhere.
+	if _, ok := newdevbox.Info(newdevbox.Feature(c.Feature)); c.Feature != "" && !ok {
+		return Component{}, fmt.Errorf("%s: no feature %q (see internal/newdevbox/features.go)", path, c.Feature)
 	}
 	for _, cmd := range c.AfterApply {
 		if strings.TrimSpace(cmd) == "" {

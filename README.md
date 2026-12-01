@@ -155,6 +155,11 @@ cd dsbox
 
 6. **Set up the laptop**: [docs/laptop-setup.md](docs/laptop-setup.md).
 
+7. **First login**: the developer runs `ds setup` on the devbox. It signs in
+   to GitHub and sets up the features the devbox was made with (caves and
+   its model key, phone pushes, GitLab), each one skippable; `ds setup <step>`
+   comes back to one.
+
 ## Daily use
 
 The developer's guide is [docs/user-guide.md](docs/user-guide.md). On the
@@ -162,6 +167,7 @@ devbox, `ds cheat` (or `http://devbox/` in a browser) shows the cheatsheet, and
 `ds help` lists every command.
 
 ```sh
+ds setup                    # first login: sign-ins, caves, phone pushes
 ds                          # projects and their links
 ds new nextjs shop          # create from a template and start it
 ds up | stop | logs -f | attach | url [name]

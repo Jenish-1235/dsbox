@@ -86,6 +86,24 @@ func (l Layout) NotifyTopicFile() string {
 // NotifyStateDir holds when each project last sent a phone push (rate limit).
 func (l Layout) NotifyStateDir() string { return filepath.Join(l.StateDir(), "notify") }
 
+// FeaturesFile lists the features the devbox was made with
+// (DEVBOX_FEATURES=caves,adlc,…), written once by cloud-init from
+// just new-devbox. Devboxes made before then have none.
+func (l Layout) FeaturesFile() string { return filepath.Join(l.Etc, "features.env") }
+
+// AddedFeaturesFile lists the features the developer set up with ds setup
+// beyond FeaturesFile: those picked when it is missing, and those named
+// later (ds setup caves).
+func (l Layout) AddedFeaturesFile() string { return filepath.Join(l.StateDir(), "features.env") }
+
+// SetupSuggestedFile exists once ds notices has suggested ds setup, or
+// ds setup has run, so the suggestion shows once.
+func (l Layout) SetupSuggestedFile() string { return filepath.Join(l.StateDir(), "setup-suggested") }
+
+// CavesSecretsFile holds the model keys typed into ds setup caves (0600, in
+// a 0700 folder); devbox-caves serve reads them into caves' environment.
+func (l Layout) CavesSecretsFile() string { return filepath.Join(l.Root, "secrets", "caves.env") }
+
 // MachineConfig is the machine settings file that provision.sh installs.
 func (l Layout) MachineConfig() string { return filepath.Join(l.Etc, "devbox.env") }
 

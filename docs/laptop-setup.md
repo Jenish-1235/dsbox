@@ -130,8 +130,11 @@ without the certificate keep using `http://<project>.devbox`.
 
 ## 7. Logins on the devbox
 
-In a devbox terminal. Browser logins that redirect to `localhost` don't work
-over SSH, so use device codes or tokens.
+In a devbox terminal. `ds setup` runs the GitHub and GitLab sign-ins below for
+the features the devbox has (and sets up caves and phone pushes); git's name
+and email and the Claude Code login are still done by hand. Browser logins
+that redirect to `localhost` don't work over SSH, so use device codes or
+tokens.
 
 ```sh
 gh auth login            # GitHub.com → HTTPS → Login with a web browser:

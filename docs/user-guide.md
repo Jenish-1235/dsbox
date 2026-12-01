@@ -28,6 +28,40 @@ The operator chooses the size. The defaults:
 - **Browser, Postman, database tools and phone:** project links (below).
   Tailscale has to be on.
 
+## First login: `ds setup`
+
+`ds setup` signs you in and sets up what this devbox was made with (the
+features the operator chose with `just new-devbox`, in
+`/etc/devbox/features.env`). A new devbox suggests it once, in the first
+terminal. Each step says what it does and can be left for later; what is set
+up already is said and skipped, so it can be run again at any time.
+
+| Step | When | What it does |
+|---|---|---|
+| GitHub | always | `gh auth login`, unless `gh auth status` says signed in |
+| GitLab | `gitlab` | the same with `glab` |
+| caves | `caves` | `devbox-caves install` if caves isn't installed (a few minutes), then a model sign-in: an API key you type (hidden), or later |
+| Phone pushes | `pushes` | `ds notify setup`, unless pushes are on |
+| ADLC | `adlc` | checks `~/.devbox/adlc` is there |
+| Agent cloud access | `agent-cloud` | says whether caves gives agents their AWS roles (made with the machine) |
+| Deploy previews | `deploy-previews` | made with the machine: nothing to set up |
+
+- It ends with a summary: what is set, what was left, and `ds setup <step>`
+  to come back to one (`github`, `gitlab`, `caves`, `pushes`, `adlc`,
+  `agent-cloud`, `deploy-previews`).
+- `ds setup <step>` works for a feature the devbox wasn't made with too
+  (`ds setup gitlab`); from then on `ds setup` and `ds doctor` count it as on.
+- On a devbox made before `just new-devbox` there is no features file: the
+  first `ds setup` asks which features to set up (caves, ADLC and phone
+  pushes on, GitLab off) and remembers the answer.
+- A key typed for caves goes to `~/.devbox/secrets/caves.env`, which only you
+  can read, and nowhere else: not the screen, a log, or the repository. caves
+  reads it when it starts; `ds setup` offers to restart it (agents running
+  then stop), and otherwise it's used from caves' next start. To sign in
+  later: `ds setup caves`, or `/login` in caves, which also takes a Claude or
+  ChatGPT subscription in the browser.
+- `Ctrl-C` in a question stops there and shows what was done.
+
 ## Projects: `ds`
 
 | Command | |
@@ -196,7 +230,7 @@ each in its own Docker sandbox, in a room you share with a code. It keeps
 working when the laptop closes.
 
 - `devbox-caves install` builds caves and its sandbox image (a few minutes the
-  first time) and starts it. Run it again to update; `DEVBOX_CAVES_REF` in
+  first time) and starts it; `ds setup caves` offers it, with a model key. Run it again to update; `DEVBOX_CAVES_REF` in
   `~/.devbox/config.env` picks a branch or tag (default `main`).
 - It listens on the devbox only. From the laptop, either `ssh devbox` and run
   `caves`, or `ssh -L 7421:127.0.0.1:7421 devbox` and open
@@ -210,7 +244,7 @@ working when the laptop closes.
   that name is your login, or is listed in `DEVBOX_CAVES_OPERATORS`
   (comma-separated) in `~/.devbox/config.env`.
 - `ds doctor` checks that it runs, and that caves and its sandbox image were
-  built together.
+  built together, on a devbox with caves among its features.
 - `ds d` shows the agents' containers grouped by cave, with each agent's
   title and owner.
 
@@ -275,3 +309,5 @@ Running in the background:
 | `~/.devbox/inbox` | screenshots from the laptop |
 | `~/.devbox/artifacts` | artifacts from `ds artifact submit` |
 | `/etc/devbox/devbox.env` | machine settings (`ds config` shows them) |
+| `/etc/devbox/features.env` | the features the devbox was made with (`ds setup` reads it) |
+| `~/.devbox/secrets/caves.env` | model keys for caves from `ds setup caves`; only you can read it |

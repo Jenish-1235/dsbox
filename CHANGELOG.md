@@ -66,3 +66,16 @@
   written from its network address.
 - The memory guard (earlyoom) no longer stops caves: its server and each agent's
   loop are avoided like the machine's own services.
+- `ds setup [step]`: the devbox half of the interactive setup. At first login
+  (suggested once in a new terminal) and any time after, it signs in to
+  GitHub, and for the features in `/etc/devbox/features.env` only: GitLab,
+  caves (`devbox-caves install`, and a model API key typed hidden into
+  `~/.devbox/secrets/caves.env`, 0600, which `devbox-caves serve` passes to
+  caves), phone pushes (`ds notify setup`) and ADLC; it reports on agent cloud
+  access and deploy previews. Each step can be left for later; it ends with a
+  summary. `ds setup <step>` does one, also for a feature the devbox wasn't
+  made with. Without the features file it asks which to set up.
+- `ds doctor` leaves caves unchecked on a devbox without the caves feature
+  (`feature:` in a component's `component.yaml`).
+- `devbox-caves aws-flags`: the AWS flags `devbox-caves serve` passes, nothing
+  when the agent roles can't be assumed.

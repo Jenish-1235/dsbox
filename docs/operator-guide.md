@@ -102,9 +102,11 @@ Agent cloud access creates resources, so it is OpenTofu's `agent_cloud`; the
 others are set up on the machine, so they go in `features`. On first boot
 cloud-init writes them to `/etc/devbox/features.env`
 (`DEVBOX_FEATURES=caves,adlc,pushes`, with `agent-cloud` when it is on), for
-the devbox's own setup at the developer's first login (`ds setup`, still to
-come). cloud-init runs once, so a later change to `features` doesn't reach a
-running machine.
+the devbox's own setup at the developer's first login (`ds setup`, which
+signs in and sets up only those: see the
+[user guide](user-guide.md#first-login-ds-setup)). cloud-init runs once, so
+a later change to `features` doesn't reach a running machine; the developer
+adds one with `ds setup <feature>`.
 
 The other variables (`timezone`, `hostname`, snapshots, `instance_admin`)
 keep their defaults; to change one, edit the tfvars (see the table below)

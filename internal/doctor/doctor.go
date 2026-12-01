@@ -18,8 +18,10 @@ import (
 	"github.com/Jenish-1235/dsbox/internal/config"
 	"github.com/Jenish-1235/dsbox/internal/devproj"
 	"github.com/Jenish-1235/dsbox/internal/layout"
+	"github.com/Jenish-1235/dsbox/internal/newdevbox"
 	"github.com/Jenish-1235/dsbox/internal/notify"
 	"github.com/Jenish-1235/dsbox/internal/publish"
+	"github.com/Jenish-1235/dsbox/internal/setup"
 	"github.com/Jenish-1235/dsbox/internal/state"
 	"github.com/Jenish-1235/dsbox/internal/sysexec"
 	"github.com/Jenish-1235/dsbox/internal/update"
@@ -83,14 +85,38 @@ func Run(ctx context.Context, l layout.Layout) []Section {
 			written = st.Files
 		}
 		env := sysexec.UserBusEnv()
+		off := featuresOff(l)
 		for _, c := range comps {
-			if !c.Supports(runtime.GOOS) {
+			switch {
+			case !c.Supports(runtime.GOOS):
+				continue
+			case off(c.Feature):
+				sections = append(sections, featureOffSection(l, c))
 				continue
 			}
 			sections = append(sections, componentSection(ctx, l, c, written, env))
 		}
 	}
 	return append(sections, systemSection(ctx, l), servicesSection(ctx, l))
+}
+
+// featuresOff returns whether a feature is off on this devbox. Where the
+// features aren't known (a devbox made before just new-devbox) or can't be
+// read, none is: everything is checked, as before features existed.
+func featuresOff(l layout.Layout) func(feature string) bool {
+	fs, err := setup.ReadFeatures(l.FeaturesFile(), l.AddedFeaturesFile())
+	return func(feature string) bool {
+		return feature != "" && err == nil && fs.Known && !newdevbox.Has(fs.On, newdevbox.Feature(feature))
+	}
+}
+
+// featureOffSection stands in for a component whose feature is off: one
+// line, so it's clear why it isn't checked and how to turn it on.
+func featureOffSection(l layout.Layout, c component.Component) Section {
+	return Section{Title: "Component: " + c.Name, Results: []Result{{
+		Name: "not checked", Level: OK,
+		Detail: c.Feature + " is off on this devbox (" + l.FeaturesFile() + "); ds setup " + c.Feature + " sets it up",
+	}}}
 }
 
 // stateResult checks that ds can read what it has applied (ds.json); update,

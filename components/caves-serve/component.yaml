@@ -1,6 +1,8 @@
 name: caves-serve
 description: caves, cloud agents in a shared room each in its own Docker sandbox, served on 127.0.0.1:7421 (devbox-caves install builds it)
 os: linux
+# Checked by ds doctor only where caves is among the devbox's features.
+feature: caves
 requires:
   - docker
   - cargo

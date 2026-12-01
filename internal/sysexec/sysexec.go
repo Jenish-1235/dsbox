@@ -46,6 +46,17 @@ func Run(ctx context.Context, dir string, stdout, stderr io.Writer, name string,
 	return nil
 }
 
+// Interactive runs name on this terminal, for commands that ask the person
+// something (gh auth login).
+func Interactive(ctx context.Context, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+	}
+	return nil
+}
+
 // Shell runs script with bash and reports whether it exited 0.
 func Shell(ctx context.Context, script string) bool {
 	return ShellEnv(ctx, nil, script)

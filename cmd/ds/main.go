@@ -33,6 +33,12 @@ var errReported = errors.New("reported")
 
 const usage = `ds runs your projects and keeps your devbox set up.
 
+First login, and any time after:
+  ds setup                  sign in (GitHub, GitLab) and set up what this devbox has:
+                            caves and its model key, phone pushes, ADLC, agent cloud
+  ds setup <step>           just one: github, gitlab, caves, pushes, adlc, agent-cloud,
+                            deploy-previews
+
 Projects:
   ds                        list projects and their links (same as ds ls)
   ds ls --json              the same for programs: [{name, running, url}, …]
@@ -124,6 +130,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		}
 		notices(l, out)
 		return nil
+	case "setup":
+		return runSetup(ctx, l, rest, out)
 	case "docker", "d":
 		return runDocker(ctx, l, rest, stdout)
 	case "route", "routes":
@@ -239,6 +247,7 @@ func notices(l layout.Layout, out ui.Printer) {
 		}
 	}
 	mirrorNotices(l, out)
+	setupNotice(l, out)
 }
 
 func checkUpdates(ctx context.Context, l layout.Layout, out ui.Printer) error {

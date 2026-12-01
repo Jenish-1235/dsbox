@@ -38,8 +38,9 @@ repository and writes `~/.devbox/state/updates.json`; it never installs
 anything. The same run deletes screenshots in `~/.devbox/inbox` older than
 7 days.
 
-Every interactive shell runs `ds notices`, which reads only local files and
-prints at most two lines, for example:
+Every interactive shell runs `ds notices`, which reads only local files (and
+writes the marker of the `ds setup` suggestion) and prints at most two lines
+about updates, for example:
 
 ```
 ↑ devbox update available (3 changes) → ds update
@@ -69,6 +70,7 @@ checks:                   # bash that exits 0 when healthy
 after_apply:              # bash run after any of its files changed, in order
   - systemctl --user daemon-reload
 os: linux                 # optional: skip the component elsewhere (e.g. a Mac)
+feature: caves            # optional: ds doctor checks it only where the feature is on
 ```
 
 | Component | What it does |
@@ -246,9 +248,58 @@ The `caves-serve` component installs `~/.devbox/bin/devbox-caves` and the
   and names each by `caves.title` and `caves.owner` (falling back to the
   container name). The labels are free text, so escape sequences, control
   characters and newlines are removed before they're shown.
+- `devbox-caves serve` also exports the model keys from `ds setup caves`
+  (`~/.devbox/secrets/caves.env`; see [First login](#first-login-ds-setup)),
+  and `devbox-caves aws-flags` prints the AWS flags it would pass, nothing
+  when the roles can't be assumed.
 - `devbox-caves status` (a `ds doctor` check) compares the installed binary and
   `caves-sandbox:dev` with what was recorded, so a binary or image rebuilt on
   its own is reported.
+
+## First login: `ds setup`
+
+`ds setup [step]` reads the features from `/etc/devbox/features.env`
+(`DEVBOX_FEATURES=…`, written once by cloud-init from `just new-devbox`;
+`DEVBOX_ETC` moves it, for tests) and from the developer's own
+`~/.devbox/state/features.env`, same format. The developer's file holds what
+`ds setup` asked for where the machine's file is missing, and each feature
+set up by name that the machine wasn't made with. Both are read with the
+`devbox.env` parser, so a malformed file is an error, not "nothing on"; a
+feature name this `ds` doesn't know (from a newer dsbox) is left out with a
+warning. `internal/setup` decides the steps (GitHub always, first, since
+`devbox-caves install` clones with `gh`; then one per feature, in a fixed
+order) and `cmd/ds/setup.go` asks with `huh` and runs them. It needs a
+terminal; `Ctrl-C` in a question stops and prints the summary so far.
+
+| Step | Checks first | Runs, after a yes |
+|---|---|---|
+| `github`, `gitlab` | `gh` / `glab auth status` | `gh` / `glab auth login` on the terminal |
+| `caves` | `~/.devbox/bin/caves` | `devbox-caves install`, then the model key (below) |
+| `pushes` | the ntfy topic file | `ds notify setup`, in the same process |
+| `adlc` | `~/.devbox/adlc` | nothing; `provision/user.sh` clones it |
+| `agent-cloud` | `devbox-caves aws-flags` | nothing: it reports whether the agent roles can be assumed |
+| `deploy-previews` | | nothing: made with the machine |
+
+The model key: the person picks a provider and types the key in a hidden
+field. It is checked to be one line of printable ASCII (so it can't add a
+second variable to the file) and the error never repeats it. `ds` writes it
+itself, never through a command line, to `~/.devbox/secrets/caves.env` as
+`<PROVIDER>_API_KEY=<key>` (the names caves reads, from caves'
+`crates/uh-ai/src/env_api_keys.rs`), replacing that provider's line and
+keeping the others. The folder is made `0700` and the file is a temporary
+file created `0600` and renamed into place, so it is never readable by others,
+even for a moment, and a crash leaves the old file or the new one.
+`devbox-caves serve` reads it line by line (never `source`: a key is data,
+not shell) and exports each `NAME=value` into caves' environment. If
+`caves-serve` is running, `ds setup` offers to restart it (No is the
+default). caves' own sign-ins (`/login`, kept in `~/.caves/auth.json`) are
+only reported.
+
+`ds notices` suggests `ds setup` once, on a devbox with
+`/etc/devbox/features.env`; `~/.devbox/state/setup-suggested` records that
+it did, or that `ds setup` ran. A component with `feature: <name>` in its
+`component.yaml` (`caves-serve` has `feature: caves`) is left unchecked by
+`ds doctor` where the features are known and that one is off.
 
 ## Memory guard
 

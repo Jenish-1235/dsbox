@@ -7,7 +7,11 @@
 #       Without --from, from ~/.devbox/caves, cloned and moved to
 #       DEVBOX_CAVES_REF. Restarts the caves-serve service unless told not to.
 #   devbox-caves serve
-#       Run caves serve with this machine's settings (the caves-serve service).
+#       Run caves serve with this machine's settings (the caves-serve service),
+#       and the model keys from ds setup caves in its environment.
+#   devbox-caves aws-flags
+#       The AWS flags serve passes, one per line: nothing when the agent roles
+#       can't be assumed from this machine (ds setup agent-cloud reports it).
 #   devbox-caves status
 #       Whether the installed caves and the sandbox image are one build.
 #
@@ -21,6 +25,7 @@ set -euo pipefail
 checkout=$HOME/.devbox/caves
 bin=$HOME/.devbox/bin/caves
 stamp=$HOME/.devbox/state/caves.json
+secrets=$HOME/.devbox/secrets/caves.env
 image=caves-sandbox:dev
 service=caves-serve.service
 
@@ -37,6 +42,17 @@ load_settings() {
       set +a
     fi
   done
+}
+
+# The model keys typed into ds setup caves (NAME=key lines, 0600), exported
+# for caves. Read line by line, never sourced: a key is data, not shell.
+load_secrets() {
+  local line
+  [[ -r $secrets ]] || return 0
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    if [[ $line =~ ^[A-Z_][A-Z0-9_]*= ]]; then export "${line%%=*}=${line#*=}"; fi
+  done <"$secrets"
 }
 
 # Clone caves on first use, then move the checkout to the wanted ref.
@@ -133,6 +149,7 @@ aws_flags() {
 
 serve() {
   load_settings
+  load_secrets
   local args=(serve --repos "${DEVBOX_PROJECTS_DIR:-$HOME/projects}" --sandbox-memory "$(sandbox_memory)" --operator "$USER")
   local names name
   IFS=, read -ra names <<<"${DEVBOX_CAVES_OPERATORS:-}"
@@ -161,6 +178,7 @@ status() {
 case ${1:-} in
   install) shift; install_caves "$@" ;;
   serve) serve ;;
+  aws-flags) load_settings; aws_flags ;;
   status) status ;;
-  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] | serve | status" ;;
+  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] | serve | aws-flags | status" ;;
 esac
