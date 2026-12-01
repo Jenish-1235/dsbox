@@ -104,6 +104,10 @@ func (l Layout) SetupSuggestedFile() string { return filepath.Join(l.StateDir(),
 // a 0700 folder); devbox-caves serve reads them into caves' environment.
 func (l Layout) CavesSecretsFile() string { return filepath.Join(l.Root, "secrets", "caves.env") }
 
+// CavesTailnetFile holds caves' link on the tailnet while devbox-caves serve
+// runs it there (components/caves-serve).
+func (l Layout) CavesTailnetFile() string { return filepath.Join(l.StateDir(), "caves-tailnet") }
+
 // MachineConfig is the machine settings file that provision.sh installs.
 func (l Layout) MachineConfig() string { return filepath.Join(l.Etc, "devbox.env") }
 

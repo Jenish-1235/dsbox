@@ -40,7 +40,8 @@ First login, and any time after:
                             deploy-previews
 
 Projects:
-  ds                        list projects and their links (same as ds ls)
+  ds                        list projects and their links (same as ds ls), and caves'
+                            on the tailnet
   ds ls --json              the same for programs: [{name, running, url}, …]
   ds new                    pick a template (or empty) and a name, then start it
   ds new <template> <name>  the same, without questions
@@ -71,6 +72,7 @@ Claude Code:
   ds notify setup           phone pushes when Claude is done or needs you (ntfy)
   ds notify [off|<message>] show whether they're on, stop them, or send one
   ds notify --title <title> <message>  send one with that title (default: the folder's name)
+  ds notify --click <link> <message>   send one that opens <link> when tapped
   ds inbox                  screenshots sent from the laptop (Ctrl+Alt+V), newest first
 
 Artifacts (HTML design docs, reports, dashboards on https://artifacts.devbox):
@@ -125,10 +127,12 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	switch cmd {
 	case "":
-		// The everyday view: the developer's projects, then any devbox notice (local, fast).
+		// The everyday view: the developer's projects, caves' link, then any
+		// devbox notice (local, fast).
 		if err := runProject(ctx, l, "ls", nil, stdout); err != nil {
 			return err
 		}
+		cavesLink(l, out)
 		notices(l, out)
 		return nil
 	case "setup":

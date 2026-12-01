@@ -21,12 +21,21 @@ import (
 // http://dbs.devbox and http://artifacts.devbox here.
 const ServeAddr = devproj.PagesAddr
 
+// pagesAddr is where this ds serve listens: ServeAddr, or DEVBOX_PAGES_ADDR
+// for a second one beside it, such as a test's.
+func pagesAddr() string {
+	if addr := os.Getenv("DEVBOX_PAGES_ADDR"); addr != "" {
+		return addr
+	}
+	return ServeAddr
+}
+
 // serve runs the devbox pages until ctx ends, or until ds itself is replaced
 // by an update (it exits so systemd restarts it on the new binary).
 func serve(ctx context.Context, l layout.Layout) error {
 	d := devproj.Dev{S: devproj.LoadSettings(l), Out: ui.Plain(os.Stderr), W: os.Stderr}
 	srv := &http.Server{
-		Addr: ServeAddr,
+		Addr: pagesAddr(),
 		Handler: web.Server{
 			Dev: d, Docker: dockui.NewClient(dockui.SocketPath()),
 			Artifacts: artifact.Store{Dir: l.Artifacts()},
@@ -45,7 +54,7 @@ func serve(ctx context.Context, l layout.Layout) error {
 	case err := <-serveErr:
 		cancel()
 		wg.Wait()
-		return fmt.Errorf("serve devbox pages on %s: %w", ServeAddr, err)
+		return fmt.Errorf("serve devbox pages on %s: %w", srv.Addr, err)
 	case <-ctx.Done():
 	}
 	shutdownCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)

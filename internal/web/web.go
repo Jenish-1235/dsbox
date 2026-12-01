@@ -1,6 +1,6 @@
 // Package web serves the live devbox pages behind Caddy:
 //
-//	http://<apps domain>       the developer's projects (running or not), databases, cheatsheet
+//	http://<apps domain>       caves on the tailnet, the developer's projects (running or not), databases, cheatsheet
 //	http://dbs.<apps domain>   running databases with connection strings
 //	http://artifacts.<apps domain>  HTML artifacts submitted with ds artifact submit
 //
@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Jenish-1235/dsbox/internal/artifact"
+	"github.com/Jenish-1235/dsbox/internal/caves"
 	"github.com/Jenish-1235/dsbox/internal/devproj"
 	"github.com/Jenish-1235/dsbox/internal/dockui"
 )
@@ -117,6 +118,7 @@ func (s Server) homePage(ctx context.Context) []byte {
 	if s.Dev.S.TLS() {
 		b.WriteString("<p class=\"muted\">https links need the devbox certificate, once per laptop: <a href=\"/root.crt\">root.crt</a> · ds cert shows how. Phones: use http://.</p>\n")
 	}
+	s.cavesCard(ctx, &b)
 	b.WriteString("<h2>Projects</h2>\n<div class=\"card\">\n")
 	rows := s.Dev.List(ctx, false)
 	if len(rows) == 0 {
@@ -159,6 +161,21 @@ func (s Server) homePage(ctx context.Context) []byte {
 	}
 	foot(&b)
 	return b.Bytes()
+}
+
+// cavesCard links caves' web app on the tailnet, first on the page: where
+// the developer works with agents, from the laptop or the phone.
+func (s Server) cavesCard(ctx context.Context, b *bytes.Buffer) {
+	link := caves.Link(s.Dev.S.Layout)
+	if link == "" {
+		return
+	}
+	state := `<span class="off">○ not answering</span>`
+	if caves.Running(ctx, link) {
+		state = `<span class="on">●</span>`
+	}
+	u := html.EscapeString(link)
+	fmt.Fprintf(b, "<h2>caves</h2>\n<div class=\"card\">\n<div class=\"row\"><span>%s agents in a shared room · you are your Tailscale login</span><a href=\"%s\">%s</a></div>\n</div>\n", state, u, u)
 }
 
 func (s Server) databasesPage(ctx context.Context) []byte {
