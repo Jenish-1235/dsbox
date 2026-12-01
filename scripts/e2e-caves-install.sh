@@ -23,8 +23,9 @@ T=$(mktemp -d /tmp/caves-install-e2e.XXXXXX)
 SOCKS=()
 cleanup() {
   local pidfile sock
+  # Each unit ran in a session of its own: stop all of it, caves included.
   for pidfile in "$T"/*/sd/*.pid; do
-    [[ -e $pidfile ]] && kill "$(cat "$pidfile")" 2>/dev/null || true
+    [[ -e $pidfile ]] && kill -- "-$(cat "$pidfile")" 2>/dev/null || true
   done
   for sock in "${SOCKS[@]}"; do tmux -S "$sock" kill-server 2>/dev/null || true; done
   rm -rf -- "$T"
@@ -74,7 +75,7 @@ start() {
   [[ $unit == caves-* ]] || return 0 # only caves' units run here
   if running; then
     [[ $verb == restart ]] || return 0
-    kill "$(cat "$sd/$unit.pid")" 2>/dev/null
+    kill -- "-$(cat "$sd/$unit.pid")" 2>/dev/null
     sleep 0.2
   fi
   local cond
