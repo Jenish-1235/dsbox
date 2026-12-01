@@ -52,6 +52,11 @@
   VPC of their own in the same account. The instance role may assume only them.
 - caves on a machine with `agent_cloud`: `devbox-caves serve` passes the agent
   roles and region, so each agent's sandbox gets AWS credentials of its own.
+- `agent_cloud` lets caves show operators what each agent did and cost in AWS:
+  the read-only role may list resources by tag (`tag:GetResources`), and the
+  instance role may read Cost Explorer (`ce:GetCostAndUsage`,
+  `ce:ListCostAllocationTags`). Spend splits by agent once the account's owner
+  activates `caves:agent` as a cost-allocation tag in the Billing console.
 - `just new-devbox`: asks about a new devbox (its name, the developer's user
   name, the AWS profile and region, the alert email, the size, a budget and
   the features), checks the profile with `aws sts get-caller-identity`, writes
