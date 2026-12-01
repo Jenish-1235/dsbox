@@ -31,3 +31,5 @@
 - Claude Code support: terminal bell and ntfy phone pushes when it finishes or
   waits, and screenshot paste helpers for Windows and macOS.
 - Documentation: user, laptop, operator and internals guides.
+- Project commands (`ds ls`, `up`, `logs`, …) reject flags they don't take
+  instead of ignoring them.

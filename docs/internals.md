@@ -132,6 +132,8 @@ How a project starts, first match wins:
 
 `ds ls --brief` prints `<name>\t<url>` per running project and nothing
 otherwise. It only asks tmux, so shells can call it at start.
+Project commands reject flags they don't take, so a misspelt or newer flag
+fails instead of being ignored.
 `DEVBOX_PROJECTS_DIR` and `DEVBOX_HOME` in the environment override the machine
 settings (the tests use this).
 
