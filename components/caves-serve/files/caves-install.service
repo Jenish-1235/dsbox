@@ -1,0 +1,13 @@
+[Unit]
+Description=caves: its first install on this devbox (devbox-caves install: the sandbox image and a Rust build, a few minutes)
+# Only until caves is installed; devbox-caves install updates it after that.
+ConditionPathExists=!%h/.devbox/bin/caves
+
+[Service]
+Type=oneshot
+ExecStart=%h/.devbox/bin/devbox-caves install
+Environment=PATH=%h/.devbox/bin:%h/.local/bin:%h/.cargo/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+# The build shouldn't slow down the developer's own work.
+Nice=10
+# A first build takes minutes; one that hangs is stopped after an hour.
+TimeoutStartSec=1h

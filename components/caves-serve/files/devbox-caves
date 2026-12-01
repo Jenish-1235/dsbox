@@ -2,10 +2,17 @@
 # devbox-caves — install and run caves on a devbox: cloud agents in a shared
 # room, each in its own Docker sandbox (https://github.com/Sauhard74/caves).
 #
-#   devbox-caves install [--from <checkout>] [--no-restart]
+#   devbox-caves install [--from <checkout>] [--no-restart] [--background]
 #       Build caves and its sandbox image from one commit and install them.
 #       Without --from, from ~/.devbox/caves, cloned and moved to
 #       DEVBOX_CAVES_REF. Restarts the caves-serve service unless told not to.
+#       The build's output is kept in ~/.devbox/logs/caves-build.log. With
+#       --background, the caves-install service does it and this returns at
+#       once; journalctl --user -u caves-install -f follows it.
+#   devbox-caves auto-install
+#       What ds apply runs: on a devbox with caves among its features, start
+#       the install in the background, unless caves is installed or being
+#       installed already.
 #   devbox-caves serve
 #       Run caves serve with this machine's settings (the caves-serve service),
 #       and the model keys from ds setup caves in its environment.
@@ -13,7 +20,8 @@
 #       The AWS flags serve passes, one per line: nothing when the agent roles
 #       can't be assumed from this machine (ds setup agent-cloud reports it).
 #   devbox-caves status
-#       Whether the installed caves and the sandbox image are one build.
+#       Whether the installed caves and the sandbox image are one build; before
+#       caves is installed, whether it is being installed or how that failed.
 #   devbox-caves sandbox-network [<docker network>]
 #       Whether a sandbox, on the network sandboxes use (caves-sandbox once
 #       caves has made it, else bridge), reaches the instance's credentials,
@@ -31,8 +39,11 @@ checkout=$HOME/.devbox/caves
 bin=$HOME/.devbox/bin/caves
 stamp=$HOME/.devbox/state/caves.json
 secrets=$HOME/.devbox/secrets/caves.env
+build_log=$HOME/.devbox/logs/caves-build.log
+install_lock=$HOME/.devbox/state/caves-install.lock
 image=caves-sandbox:dev
 service=caves-serve.service
+installer=caves-install.service
 
 die() { printf 'devbox-caves: %s\n' "$*" >&2; exit 1; }
 
@@ -60,16 +71,35 @@ load_secrets() {
   done <"$secrets"
 }
 
+caves_repo() { printf '%s\n' "${DEVBOX_CAVES_REPO:-https://github.com/Sauhard74/caves}"; }
+
+# Whether gh can clone repo with the developer's login.
+gh_clones() {
+  [[ $1 == https://github.com/* ]] && command -v gh >/dev/null && gh auth status >/dev/null 2>&1
+}
+
+# Whether caves can be cloned from here: a clone already there, a repository
+# git reaches without asking anyone (public, or with git's own credentials),
+# or one gh reaches with the developer's login. caves' own repository is
+# private, so on a new devbox that waits for the GitHub sign-in.
+can_clone() {
+  local repo
+  repo=$(caves_repo)
+  [[ -d $checkout/.git ]] || gh_clones "$repo" ||
+    GIT_TERMINAL_PROMPT=0 timeout 20 git ls-remote --quiet "$repo" HEAD >/dev/null 2>&1
+}
+
 # Clone caves on first use, then move the checkout to the wanted ref.
 update_checkout() {
-  local repo=${DEVBOX_CAVES_REPO:-https://github.com/Sauhard74/caves}
-  local ref=${DEVBOX_CAVES_REF:-main}
+  local repo ref=${DEVBOX_CAVES_REF:-main}
+  repo=$(caves_repo)
   if [[ ! -d $checkout/.git ]]; then
     # gh clones with the developer's login, so a private repository works too.
-    if [[ $repo == https://github.com/* ]] && command -v gh >/dev/null; then
+    if gh_clones "$repo"; then
       gh repo clone "${repo#https://github.com/}" "$checkout" -- --quiet
-    else
-      git clone --quiet "$repo" "$checkout"
+    # Never a password prompt: in the background nobody would answer it.
+    elif ! GIT_TERMINAL_PROMPT=0 git clone --quiet "$repo" "$checkout"; then
+      die "couldn't clone $repo: a private repository needs your GitHub sign-in (ds setup github), then devbox-caves install"
     fi
   fi
   # FETCH_HEAD is the ref whether it names a branch or a tag.
@@ -80,15 +110,14 @@ update_checkout() {
 # Build the image and the binary from one checkout; install only once both
 # are built, so a failed build leaves the running caves as it was.
 build_and_install() {
-  local from=$1 log
-  log=$(mktemp)
+  local from=$1
   printf 'Building caves %s and its sandbox image (a few minutes the first time)\n' \
     "$(git -C "$from" describe --always --dirty)"
-  if ! (cd "$from" && make -s sandbox-image && cargo build --quiet --release -p uh-cli --bin caves) >"$log" 2>&1; then
-    tail -n 30 "$log" >&2
-    die "the build failed; the installed caves is unchanged"
+  mkdir -p "$(dirname "$build_log")"
+  if ! (cd "$from" && make -s sandbox-image && cargo build --quiet --release -p uh-cli --bin caves) >"$build_log" 2>&1; then
+    tail -n 30 "$build_log" >&2
+    die "the build failed; the installed caves is unchanged (the whole output: $build_log)"
   fi
-  rm -f "$log"
   install -D -m 755 "$from/target/release/caves" "$bin"
   mkdir -p "$(dirname "$stamp")"
   jq -n --arg commit "$(git -C "$from" describe --always --dirty)" \
@@ -101,14 +130,25 @@ build_and_install() {
 }
 
 install_caves() {
-  local from="" restart=1
+  local from="" restart=1 background=0
   while (($#)); do
     case $1 in
       --from) from=$(realpath "${2:?--from needs a caves checkout}"); shift 2 ;;
       --no-restart) restart=0; shift ;;
-      *) die "unknown option $1 (devbox-caves install [--from <checkout>] [--no-restart])" ;;
+      --background) background=1; shift ;;
+      *) die "unknown option $1 (devbox-caves install [--from <checkout>] [--no-restart] [--background])" ;;
     esac
   done
+  if ((background)); then
+    [[ -z $from && $restart == 1 ]] || die "--background takes no other option"
+    install_in_background
+    return
+  fi
+  # One install at a time: two would build in one checkout and install over
+  # each other. The lock goes when this process ends, however it ends.
+  mkdir -p "$(dirname "$install_lock")"
+  exec 9>"$install_lock"
+  flock -n 9 || die "another devbox-caves install is running; $(install_state || true)"
   load_settings
   if [[ -z $from ]]; then
     update_checkout
@@ -119,6 +159,66 @@ install_caves() {
     systemctl --user restart "$service"
     printf 'Restarted %s\n' "$service"
   fi
+}
+
+# The caves-install service runs devbox-caves install, so a first install
+# needs nobody: it goes on after the terminal that started it closes, its
+# output is in the journal, and ds status and ds doctor say how it is going.
+install_in_background() {
+  if [[ -x $bin ]]; then
+    printf 'caves is installed; devbox-caves install updates it\n'
+    return
+  fi
+  load_settings
+  if ! can_clone; then
+    printf 'caves waits for your GitHub sign-in: its repository, %s, is private (ds setup github, then ds setup caves)\n' "$(caves_repo)"
+    return 1
+  fi
+  systemctl --user start --no-block "$installer"
+  printf 'Installing caves in the background (the sandbox image and a Rust build, a few minutes)\n'
+  printf 'Follow it: journalctl --user -u caves-install -f\n'
+}
+
+# Whether this devbox has feature $1: DEVBOX_FEATURES in the machine's
+# features file (just new-devbox) or the developer's (ds setup <feature>).
+has_feature() {
+  local file features
+  for file in "${DEVBOX_ETC:-/etc/devbox}/features.env" "$HOME/.devbox/state/features.env"; do
+    [[ -r $file ]] || continue
+    features=$(sed -n 's/^DEVBOX_FEATURES=//p' "$file" | tail -n 1 | tr -d '"[:space:]')
+    if [[ ,$features, == *,"$1",* ]]; then return 0; fi
+  done
+  return 1
+}
+
+auto_install() {
+  if ! has_feature caves; then
+    printf 'caves is not among this devbox'"'"'s features; ds setup caves adds it\n'
+  elif [[ -x $bin ]]; then
+    printf 'caves is installed\n'
+  elif [[ $(install_state) == installing* ]]; then
+    printf 'caves is %s\n' "$(install_state)"
+  else
+    # Waiting for the sign-in is not a failure of ds apply: ds setup's
+    # caves step, after the GitHub one, starts it.
+    install_in_background || true
+  fi
+}
+
+# How the background install is going, in a line: installing since when, or
+# failed when. Nothing, and a failure, when it is neither.
+install_state() {
+  local state result since
+  state=$(systemctl --user show -p ActiveState --value "$installer" 2>/dev/null) || state=""
+  case $state in
+    activating)
+      since=$(systemctl --user show -p ExecMainStartTimestamp --value "$installer" 2>/dev/null)
+      printf 'installing in the background since %s (journalctl --user -u caves-install -f)\n' "${since:-a moment ago}" ;;
+    failed)
+      result=$(systemctl --user show -p ExecMainExitTimestamp --value "$installer" 2>/dev/null)
+      printf 'the install in the background failed at %s (journalctl --user -u caves-install; ~/.devbox/logs/caves-build.log)\n' "${result:-?}" ;;
+    *) return 1 ;;
+  esac
 }
 
 # A quarter of the machine for each sandbox, between 1 and 16 GiB: one
@@ -170,13 +270,24 @@ serve() {
   exec "$bin" "${args[@]}"
 }
 
+# A status that isn't good: the line on stdout as well, where ds doctor
+# reads a check's detail.
+not_good() {
+  printf '%s\n' "$*"
+  exit 1
+}
+
 status() {
-  [[ -x $bin ]] || die "caves is not installed (devbox-caves install builds it)"
-  [[ -r $stamp ]] || die "$bin was not installed by devbox-caves (devbox-caves install)"
+  if [[ ! -x $bin ]]; then
+    local state
+    state=$(install_state) || not_good "caves is not installed (ds setup caves installs it, once you are signed in to GitHub)"
+    not_good "caves is not installed yet: $state"
+  fi
+  [[ -r $stamp ]] || not_good "$bin was not installed by devbox-caves (devbox-caves install)"
   [[ $(sha256sum "$bin" | cut -d' ' -f1) == "$(jq -r .binary "$stamp")" ]] ||
-    die "$bin changed after devbox-caves built it (devbox-caves install)"
+    not_good "$bin changed after devbox-caves built it (devbox-caves install)"
   [[ $(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null) == "$(jq -r .image "$stamp")" ]] ||
-    die "$image is not the image built with this caves (devbox-caves install)"
+    not_good "$image is not the image built with this caves (devbox-caves install)"
   printf 'caves %s and its sandbox image, built together %s\n' "$(jq -r .commit "$stamp")" "$(jq -r .built "$stamp")"
 }
 
@@ -234,9 +345,10 @@ PROBE
 
 case ${1:-} in
   install) shift; install_caves "$@" ;;
+  auto-install) auto_install ;;
   serve) serve ;;
   aws-flags) load_settings; aws_flags ;;
   status) status ;;
   sandbox-network) shift; sandbox_network "$@" ;;
-  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] | serve | aws-flags | status | sandbox-network [<docker network>]" ;;
+  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] [--background] | auto-install | serve | aws-flags | status | sandbox-network [<docker network>]" ;;
 esac
