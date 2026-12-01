@@ -119,3 +119,26 @@ func TestCheckNewNameShowsProjectsDir(t *testing.T) {
 		}
 	}
 }
+
+// ds route's flags: a misspelt --json would print a table where caves
+// expects JSON, and add or rm with a flag (e.g. --force) must not run as if
+// the flag did something.
+func TestCheckRouteFlags(t *testing.T) {
+	for _, tt := range []struct {
+		cmd, flag, want string
+	}{
+		{"route ls", "--json", ""},
+		{"route ls", "--jsn", "ds route ls doesn't take --jsn (it takes --json)"},
+		{"route add", "--force", "ds route add takes no flags, not --force"},
+		{"route rm", "-f", "ds route rm takes no flags, not -f"},
+	} {
+		err := checkFlags(tt.cmd, map[string]bool{tt.flag: true})
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if got != tt.want {
+			t.Errorf("checkFlags(%s, %s) = %q, want %q", tt.cmd, tt.flag, got, tt.want)
+		}
+	}
+}

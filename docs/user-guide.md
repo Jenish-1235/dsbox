@@ -72,6 +72,27 @@ The operator chooses the size. The defaults:
 - HTTPS links need the devbox's certificate trusted once per laptop: `ds cert`
   shows how. Phones can keep using `http://`.
 
+### A link to anything else: `ds route`
+
+A server `ds up` didn't start (a one-off `python3 -m http.server`, a tool
+listening on its own port) or a Docker container can have a link too:
+
+```sh
+ds route add preview 5173              # https://preview.devbox → port 5173 here
+ds route add api-v2 172.17.0.5:8000    # → a container's address
+ds route ls                            # every route (--json for programs)
+ds route rm preview                    # remove it
+```
+
+- `ds route add` prints the link as its last line. Adding a name again
+  replaces its target.
+- The name is lowercase letters, digits and `-`, starting with a letter (at
+  most 63 characters). A project's name and the devbox's own (`dbs`,
+  `artifacts`, `devbox`) are refused.
+- Routes stay until `ds route rm`, through reboots. A route whose target
+  isn't answering says so instead of an error page.
+- caves uses routes to give each agent's preview a link.
+
 ## Artifacts: `ds artifact`
 
 `https://artifacts.devbox` collects the HTML artifacts that you and Claude
