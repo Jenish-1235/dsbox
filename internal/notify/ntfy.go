@@ -14,11 +14,12 @@ import (
 const DefaultServer = "https://ntfy.sh"
 
 // Message is one push: a short title and body, plus ntfy tags (emoji names
-// shown in front of the title).
+// shown in front of the title) and the link tapping it opens, if any.
 type Message struct {
 	Title string
 	Body  string
 	Tags  []string
+	Click string
 }
 
 // Client publishes to an ntfy server. The zero value uses ntfy.sh and
@@ -75,6 +76,9 @@ func (c Client) request(ctx context.Context, topic string, m Message) (*http.Req
 	}
 	if len(m.Tags) > 0 {
 		req.Header.Set("Tags", strings.Join(m.Tags, ","))
+	}
+	if m.Click != "" {
+		req.Header.Set("Click", m.Click)
 	}
 	return req, nil
 }
