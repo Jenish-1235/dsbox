@@ -13,3 +13,6 @@ timezone            = "Europe/Dublin"
 # monthly_budget_usd = 200
 # snapshot_time_utc  = "02:00"
 # instance_admin     = false
+# agent_cloud        = false          # agents' AWS roles and VPC (see the operator guide)
+# agent_vpc_cidr     = "10.42.0.0/16"
+# features           = ["caves", "adlc", "pushes"] # what ds setup offers on the devbox; also gitlab, deploy-previews

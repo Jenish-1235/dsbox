@@ -31,6 +31,7 @@ test:
 # Check formatting, vet, Go lint, and shell scripts
 lint:
     @test -z "$(gofmt -l $(git ls-files '*.go'))" || { gofmt -l $(git ls-files '*.go'); echo "not formatted: run just fmt"; exit 1; }
+    @! git grep -n -E '^(<<<<<<<|>>>>>>>)( |$)' -- . ':!justfile' || { echo "conflict markers left in: resolve them"; exit 1; }
     go vet ./...
     golangci-lint run
     scripts/lint-shell.sh
@@ -67,6 +68,13 @@ vm-shell env:
     out=$(tofu output -json)
     AWS_PROFILE=$(jq -r .aws_profile.value <<<"$out") AWS_REGION=$(jq -r .region.value <<<"$out") \
       aws ssm start-session --target "$(jq -r .instance_id.value <<<"$out")"
+
+# Describe a new devbox, write its tfvars, plan it, and apply it after a yes (--help: the flags)
+[positional-arguments]
+[no-exit-message]
+new-devbox *args:
+    @go build -o bin/new-devbox ./infra/new-devbox
+    @bin/new-devbox --ops "{{ ops }}" "$@"
 
 # Point OpenTofu at the state in the ops folder (once per checkout)
 infra-init:

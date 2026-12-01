@@ -81,6 +81,7 @@ os: linux                 # optional: skip the component elsewhere (e.g. a Mac)
 | `restore` | Starts the projects that were running before a reboot |
 | `welcome` | The status line in new terminals, tips, and the cheatsheet |
 | `claude` | Claude Code instructions for the machine, and its bell and phone hooks |
+| `caves-serve` | caves as a user service (`devbox-caves serve`), and `devbox-caves` to build and install it |
 
 Before `ds` replaces a file, it copies the old one to
 `~/.devbox/backups/<timestamp>/`, one folder per run; `ds diff` shows how the installed files differ from the managed
@@ -132,6 +133,11 @@ How a project starts, first match wins:
 
 `ds ls --brief` prints `<name>\t<url>` per running project and nothing
 otherwise. It only asks tmux, so shells can call it at start.
+`ds ls --json` prints a JSON array of `{"name", "running", "url"}` for every
+project (`url` is `""` before a project has a port, `[]` when there are none),
+and nothing else on stdout; caves reads it.
+Project commands reject flags they don't take, so a misspelt or newer flag
+fails instead of being ignored.
 `DEVBOX_PROJECTS_DIR` and `DEVBOX_HOME` in the environment override the machine
 settings (the tests use this).
 
@@ -158,6 +164,24 @@ answer on HTTPS, signed by Caddy's own CA (`tls internal`, kept in
 `ds cert` prints the root certificate's path and the one-time import for
 Windows, macOS and Firefox; `http://devbox/root.crt` serves it. Websockets
 (Vite and Next.js live reload) pass through Caddy on both.
+
+`ds route add <name> <target>` saves a route in `~/.devbox/state/routes.json`
+(`{"<name>": "<target>"}`) and rewrites the same Caddyfile, so
+`<name>.<apps domain>` forwards to the target with the same http/https rules
+as a project. A target is a port (`5173`, forwarded to `127.0.0.1`) or
+`host:port` (an IP address, `[IPv6]` or a host name; never a URL, so nothing
+else reaches the Caddyfile). Names are DNS labels starting with a letter; a
+name with a saved port, a project folder or a running project is refused, as
+are `dbs`, `artifacts`, `devbox` and the host name. If a project later takes
+a route's name, the project keeps the site and the route is left out of the
+Caddyfile (Caddy rejects a file that names a site twice); `ds route ls` marks
+it. Changes to `routes.json` and the Caddyfile happen under a `flock` on
+`~/.devbox/state/routes.lock`, so concurrent commands (caves adds one route per
+agent) never lose one. `ds route add` prints the link as the last line of
+stdout; `ds route ls --json` prints `[{"name", "target", "url"}]` (`[]` when
+there are none) and nothing else; caves reads both. `ds route rm` of a name
+that doesn't exist succeeds. Without an apps domain or the `names` step,
+`ds route add` and `rm` fail and say why.
 
 ## Artifacts
 
@@ -195,6 +219,37 @@ that isn't running and prints nothing when there's nothing to do. Logs:
 `journalctl --user -u devbox-restore`. Docker Compose services come back on
 their own when they have `restart: unless-stopped`.
 
+## caves
+
+The `caves-serve` component installs `~/.devbox/bin/devbox-caves` and the
+`caves-serve` user service. Building caves takes minutes, longer than an
+`after_apply` hook may run, so the component doesn't build it:
+`devbox-caves install` does, and until then the service's
+`ConditionPathExists` keeps it from starting.
+
+- `devbox-caves install` clones caves into `~/.devbox/caves` (with `gh`, so a
+  private repository works), moves it to `DEVBOX_CAVES_REF`, builds the sandbox
+  image (`make sandbox-image`) and the binary, and installs the binary only once
+  both are built. It records the commit, the binary's sha256 and the image ID in
+  `~/.devbox/state/caves.json`. `--from <checkout>` builds that checkout as it
+  is; `--no-restart` leaves the service alone.
+- `devbox-caves serve` starts `caves serve --repos ~/projects` with the
+  developer's login and `DEVBOX_CAVES_OPERATORS` as operators,
+  `--sandbox-share ~/.devbox/adlc`, and `--sandbox-memory` set to a quarter of
+  the machine's memory, between 1 and 16 GiB. On a machine set up with
+  `agent_cloud`, it also passes the agent roles and the region
+  (`--aws-sandbox-role`, `--aws-read-only-role`, `--aws-region`), once it has
+  checked the sandbox role can be assumed; each agent's sandbox then gets its
+  own short-lived credentials.
+- `ds d` groups containers labelled `caves.agent` by `caves.cave` (the cave's
+  title; `caves` alone without it) between the compose projects and Other,
+  and names each by `caves.title` and `caves.owner` (falling back to the
+  container name). The labels are free text, so escape sequences, control
+  characters and newlines are removed before they're shown.
+- `devbox-caves status` (a `ds doctor` check) compares the installed binary and
+  `caves-sandbox:dev` with what was recorded, so a binary or image rebuilt on
+  its own is reported.
+
 ## Memory guard
 
 Provision step `memguard` installs earlyoom (`/etc/default/earlyoom`). At 4%
@@ -229,11 +284,16 @@ clipboard image to `~/.devbox/inbox/` with scp and copy its full path. `ds
 inbox` lists them; the daily update check and `ds inbox` delete those older
 than 7 days.
 
+`ds notify --title <title> <message>` sends a push by hand with that title;
+without `--title` the title is the name of the folder it is sent from. caves
+sends its pushes this way, titled `caves`.
+
 ## Troubleshooting
 
 | Symptom | Where to look |
 |---|---|
 | Anything | `ds doctor`, then `ds doctor --fix` to reapply components |
+| A `ds route` link answers "Nothing answers at …" | The target isn't listening (or the container moved to another address): `ds route ls`, then `ds route add` it again |
 | `<project>.devbox` doesn't resolve | `tailscale dns status` on the devbox should list the apps domain; `systemctl status devbox-dns` |
 | Link resolves but doesn't answer | `journalctl -u devbox-web -n 20`; `ds logs <project>` |
 | `ds cert` says there is no certificate | Caddy creates it when it first serves HTTPS: `journalctl -u devbox-web -n 20` |

@@ -3,6 +3,7 @@ package devproj
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,7 +15,8 @@ import (
 const PagesAddr = "127.0.0.1:4099"
 
 // RoutesFile is the Caddyfile the devbox-web service runs: one site per project,
-// <name>.<apps domain> → 127.0.0.1:<port>. Caddy reloads it when it changes.
+// <name>.<apps domain> → 127.0.0.1:<port>, and one per route added with
+// ds route. Caddy reloads it when it changes.
 func (s Settings) RoutesFile() string {
 	return filepath.Join(s.Layout.StateDir(), "caddy", "Caddyfile")
 }
@@ -34,10 +36,15 @@ func (s Settings) CheatsheetFile() string {
 // trust store (it runs as the developer, without root). The catch-all for
 // unknown names stays http only: browsers and curl reject a *.devbox
 // certificate (a wildcard right under the top-level name).
-func (s Settings) Routes(ports Ports) []byte {
+func (s Settings) Routes(ports Ports) []byte { return s.RoutesWith(ports, nil) }
+
+// RoutesWith is Routes plus the routes added with ds route, after the
+// projects. A route whose name a project has taken since, or that isn't
+// valid, is left out: Caddy rejects a file that names a site twice.
+func (s Settings) RoutesWith(ports Ports, links Links) []byte {
 	var b bytes.Buffer
 	scheme, domain, tls := s.AppsScheme(), s.AppsDomain, s.TLS()
-	b.WriteString("# Written by ds from ~/.devbox/state/ports.json; edits are overwritten.\n")
+	b.WriteString("# Written by ds from ~/.devbox/state/ports.json and routes.json; edits are overwritten.\n")
 	if tls {
 		b.WriteString("{\n\tauto_https disable_redirects\n\tskip_install_trust\n}\n")
 	} else {
@@ -74,6 +81,18 @@ func (s Settings) Routes(ports Ports) []byte {
 		fmt.Fprintf(&b, "\t\trespond \"%s isn't running. Start it on the devbox with: ds up %s\" 502\n", name, name)
 		b.WriteString("\t}\n}\n")
 	}
+	for _, name := range slices.Sorted(maps.Keys(links)) {
+		_, taken := ports[name]
+		_, upstream, err := ParseTarget(links[name])
+		if (taken && ValidName(name)) || err != nil || s.CheckLinkName(name) != nil {
+			continue
+		}
+		site(name + "." + domain)
+		fmt.Fprintf(&b, "\treverse_proxy %s\n", upstream)
+		b.WriteString("\thandle_errors {\n")
+		fmt.Fprintf(&b, "\t\trespond \"Nothing answers at %s for %s. On the devbox: ds route ls\" 502\n", links[name], name)
+		b.WriteString("\t}\n}\n")
+	}
 	// The devbox pages: projects + cheatsheet, the databases, and the artifacts.
 	site(domain, "dbs."+domain, "artifacts."+domain)
 	fmt.Fprintf(&b, "\treverse_proxy %s\n", PagesAddr)
@@ -96,13 +115,26 @@ func (s Settings) Routes(ports Ports) []byte {
 // nothing until an apps domain is set, or when names aren't set up (no
 // routes folder from the provision step "names").
 func (s Settings) SyncRoutes(ports Ports) error {
-	if s.AppsDomain == "" {
+	if s.namesReady() != nil {
 		return nil
 	}
-	if _, err := os.Stat(filepath.Dir(s.RoutesFile())); err != nil {
-		return nil
+	return s.withRoutesLock(func() error { return s.syncLocked(ports) })
+}
+
+// syncLocked writes the Caddyfile for ports (nil: the saved ones) and the
+// saved routes. The caller holds the routes lock.
+func (s Settings) syncLocked(ports Ports) error {
+	if ports == nil {
+		var err error
+		if ports, err = LoadPorts(s.PortsFile()); err != nil {
+			return err
+		}
 	}
-	return writeIfChanged(s.RoutesFile(), s.Routes(ports))
+	links, err := LoadLinks(s.LinksFile())
+	if err != nil {
+		return err
+	}
+	return writeIfChanged(s.RoutesFile(), s.RoutesWith(ports, links))
 }
 
 // SyncAllRoutes loads the saved ports and syncs; for ds apply.

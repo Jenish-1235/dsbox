@@ -187,10 +187,11 @@ func (m Model) selectedGroup() (Group, bool) {
 // same container or header.
 func (m *Model) rebuild() {
 	var keepID, keepGroup string
+	keepKind := KindCompose
 	if c, ok := m.selected(); ok {
 		keepID = c.ID
 	} else if g, ok := m.selectedGroup(); ok {
-		keepGroup = g.Name
+		keepGroup, keepKind = g.Name, g.Kind
 	}
 	m.groups = Filter(m.all, m.filter.Value())
 	m.rows = m.rows[:0]
@@ -202,7 +203,8 @@ func (m *Model) rebuild() {
 	}
 	idx := slices.IndexFunc(m.rows, func(r row) bool {
 		if r.ci < 0 {
-			return keepID == "" && m.groups[r.gi].Name == keepGroup
+			g := m.groups[r.gi]
+			return keepID == "" && g.Name == keepGroup && g.Kind == keepKind
 		}
 		return m.groups[r.gi].Containers[r.ci].ID == keepID
 	})
@@ -469,6 +471,10 @@ func (m Model) listKey(k string) (tea.Model, tea.Cmd) {
 		if !ok {
 			return m, nil
 		}
+		if g.Kind == KindCaves {
+			m.say("caves agents: restart, stop or start them one at a time, or from caves")
+			return m, nil
+		}
 		if !g.Compose() {
 			m.say("these containers aren't part of a compose project")
 			return m, nil
@@ -589,7 +595,7 @@ func (m Model) openLogs(c Container) (tea.Model, tea.Cmd) {
 	seq := m.logs.seq + 1
 	ctx, cancel := context.WithCancel(context.Background())
 	m.logs = logState{seq: seq, id: c.ID, title: c.Service(), follow: true, cancel: cancel, vp: vp}
-	if g := c.Project(); g != "" {
+	if g, kind := groupOf(c); kind != KindOther {
 		m.logs.title += "  " + g
 	}
 	m.mode = modeLogs

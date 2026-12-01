@@ -35,6 +35,7 @@ const usage = `ds runs your projects and keeps your devbox set up.
 
 Projects:
   ds                        list projects and their links (same as ds ls)
+  ds ls --json              the same for programs: [{name, running, url}, …]
   ds new                    pick a template (or empty) and a name, then start it
   ds new <template> <name>  the same, without questions
   ds templates              list the templates
@@ -44,7 +45,14 @@ Projects:
   ds attach [name]          open its window (Ctrl-b d leaves it running)
   ds url [name]             print its link
   ds restore                start the projects that ran before a reboot (runs at boot)
-  ds docker                 containers by project: logs, shell, ports, disk (ds d)
+  ds docker                 containers by project (caves agents by cave): logs, shell,
+                            ports, disk (ds d)
+
+Links to anything else (a server outside ds, a container):
+  ds route add <name> <target>   https://<name>.devbox → target: a port (5173) or
+                            host:port (172.17.0.5:5173); prints the link last
+  ds route rm <name>        remove it
+  ds route ls [--json]      every route ([{name, target, url}, …] with --json)
 
 GitHub or GitLab (DEVBOX_FORGE in ds config; github when unset):
   ds publish [name]         push to origin; with none, first create a private repo
@@ -56,6 +64,7 @@ GitHub or GitLab (DEVBOX_FORGE in ds config; github when unset):
 Claude Code:
   ds notify setup           phone pushes when Claude is done or needs you (ntfy)
   ds notify [off|<message>] show whether they're on, stop them, or send one
+  ds notify --title <title> <message>  send one with that title (default: the folder's name)
   ds inbox                  screenshots sent from the laptop (Ctrl+Alt+V), newest first
 
 Artifacts (HTML design docs, reports, dashboards on https://artifacts.devbox):
@@ -117,6 +126,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return nil
 	case "docker", "d":
 		return runDocker(ctx, l, rest, stdout)
+	case "route", "routes":
+		return runRoute(ctx, l, rest, stdout)
 	case "notify":
 		return runNotify(ctx, l, rest, os.Stdin, stdout, out)
 	case "inbox":

@@ -31,5 +31,38 @@
 - Claude Code support: terminal bell and ntfy phone pushes when it finishes or
   waits, and screenshot paste helpers for Windows and macOS.
 - Documentation: user, laptop, operator and internals guides.
+- Project commands (`ds ls`, `up`, `logs`, …) reject flags they don't take
+  instead of ignoring them.
+- `ds ls --json`: every project as JSON (name, running, url), for programs
+  such as caves.
+- caves on the devbox (`caves-serve` component): `devbox-caves install` builds
+  caves and its sandbox image from one commit and runs them as a user service
+  on 127.0.0.1:7421, with the projects, ADLC and a memory limit set for the
+  machine; `ds doctor` checks it.
+- `ds notify --title <title> <message>`: a push by hand with a title of its own,
+  for programs such as caves that send from elsewhere than a project folder.
+- `ds route add <name> <target>`: a `<name>.devbox` link (http and https) to
+  any port or `host:port`, such as a Docker container, not only a project;
+  `ds route rm` and `ds route ls [--json]`. Routes survive reboots; caves uses
+  them for agents' previews.
+- `ds d` groups caves agents' containers by cave (`caves: <cave>`), each named
+  by the agent's title and owner; older caves agents are under `caves`.
+- `agent_cloud` (off by default): agents on the devbox get AWS through two
+  roles from ADLC's policies (read-only; create and change, never delete) and a
+  VPC of their own in the same account. The instance role may assume only them.
+- caves on a machine with `agent_cloud`: `devbox-caves serve` passes the agent
+  roles and region, so each agent's sandbox gets AWS credentials of its own.
+- `just new-devbox`: asks about a new devbox (its name, the developer's user
+  name, the AWS profile and region, the alert email, the size, a budget and
+  the features), checks the profile with `aws sts get-caller-identity`, writes
+  `$DEVBOX_OPS/envs/<name>.tfvars` (an existing one only after a yes), plans,
+  and applies only after a yes (No is the default). No keys are asked or
+  written. `--no-input` takes the answers from flags, for scripts, and never
+  applies.
+- `features` in the tfvars (`caves`, `adlc` and `pushes` by default; also
+  `gitlab`, and `deploy-previews`, which needs `agent_cloud`): written to
+  `/etc/devbox/features.env` on first boot, for the devbox's own setup.
+- `agent_vpc_cidr` refuses ranges AWS can't take: IPv4, `/16` to `/24`,
+  written from its network address.
 - The memory guard (earlyoom) no longer stops caves: its server and each agent's
   loop are avoided like the machine's own services.

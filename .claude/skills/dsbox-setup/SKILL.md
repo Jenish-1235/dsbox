@@ -52,11 +52,11 @@ just vm <name> 'ds doctor'                                         # an existing
 ### 1. Requirements
 
 ```sh
-aws --version && session-manager-plugin --version && tofu version && just --version && jq --version
+aws --version && session-manager-plugin --version && tofu version && just --version && jq --version && go version
 aws sts get-caller-identity --profile <profile>
 ```
 
-Missing tools on macOS: `brew install awscli session-manager-plugin opentofu just jq`.
+Missing tools on macOS: `brew install awscli session-manager-plugin opentofu just jq go`.
 OpenTofu must be 1.8 or later. The account from `get-caller-identity` is the
 `expected_account_id`. One AWS account per devbox is recommended.
 
@@ -64,22 +64,48 @@ OpenTofu must be 1.8 or later. The account from `get-caller-identity` is the
 
 If there's no `.env`, ask where the private ops folder should live (a private
 git repository is a good home; state must be backed up), then write
-`DEVBOX_OPS=<path>` to `.env`. Copy `infra/envs/example.tfvars` to
-`$DEVBOX_OPS/envs/<name>.tfvars` and fill it with the person's answers: region,
-profile, account ID (from step 1), the developer's Linux user name (`owner`),
-the budget alert email, timezone. Mention the instance size choice
-(`r7i.xlarge` 32 GiB default, `m7i.xlarge` 16 GiB) and its cost.
+`DEVBOX_OPS=<path>` to `.env`.
+
+`just new-devbox` asks the person everything a devbox needs and checks each
+answer. Its forms need a terminal: if the person has one, give them
+`just new-devbox` to run themselves; it plans and asks before applying on its
+own. Otherwise ask them yourself, one at a time, and pass the answers as
+flags (`just new-devbox --help` lists them):
+
+- the devbox's name (its tfvars file and OpenTofu workspace) and the
+  developer's Linux user name (`owner`);
+- the AWS profile (offer the names in `~/.aws/config` and
+  `~/.aws/credentials`) and the region;
+- the budget alert email, the instance size (`r7i.xlarge` 32 GiB by default,
+  `m7i.xlarge` 16 GiB; mention the cost), the data disk (500 GiB) and the
+  monthly budget (250 USD);
+- the features, each with its line from the operator guide's table: caves,
+  ADLC and phone pushes start on; GitLab, agent cloud access (and its VPC
+  range, `10.42.0.0/16` by default) and deploy previews (which need agent
+  cloud access) start off. Never ask for keys or tokens: they are asked on
+  the devbox, for the features turned on.
+
+```sh
+just new-devbox --no-input --name <name> --owner <user> --profile <profile> --region <region> \
+  --email <email> [--instance-type …] [--data-gb …] [--budget …] [--features caves,adlc,pushes,…] --plan
+```
+
+It checks the profile with `aws sts get-caller-identity` (the account becomes
+`expected_account_id`; a failure says how to fix the profile), writes
+`$DEVBOX_OPS/envs/<name>.tfvars`, and with `--plan` runs `just infra-init` when
+needed and `just infra-plan <name>`, then lists what the plan creates. It
+refuses an existing tfvars file: ask the person before adding `--overwrite`.
+It never applies. It doesn't ask the timezone (UTC by default): ask the
+person, and set `timezone` in the file if theirs differs. The other
+variables are in the operator guide's table; after editing the file, run
+`just infra-plan <name>` again.
 
 ### 3. Apply
 
-```sh
-just infra-init           # once per checkout
-just infra-plan <name>
-```
-
 Summarise the plan (what is created; it should be only additions for a new
-devbox) and wait for approval. Then `just infra-apply <name>`. It also backs up
-the state to S3 in the devbox's account (`just state-backup <name>`).
+devbox) and wait for a clear yes: it creates billable resources. Then
+`just infra-apply <name>`. It also backs up the state to S3 in the devbox's
+account (`just state-backup <name>`).
 
 ### 4. Provision
 

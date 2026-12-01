@@ -72,6 +72,27 @@ The operator chooses the size. The defaults:
 - HTTPS links need the devbox's certificate trusted once per laptop: `ds cert`
   shows how. Phones can keep using `http://`.
 
+### A link to anything else: `ds route`
+
+A server `ds up` didn't start (a one-off `python3 -m http.server`, a tool
+listening on its own port) or a Docker container can have a link too:
+
+```sh
+ds route add preview 5173              # https://preview.devbox → port 5173 here
+ds route add api-v2 172.17.0.5:8000    # → a container's address
+ds route ls                            # every route (--json for programs)
+ds route rm preview                    # remove it
+```
+
+- `ds route add` prints the link as its last line. Adding a name again
+  replaces its target.
+- The name is lowercase letters, digits and `-`, starting with a letter (at
+  most 63 characters). A project's name and the devbox's own (`dbs`,
+  `artifacts`, `devbox`) are refused.
+- Routes stay until `ds route rm`, through reboots. A route whose target
+  isn't answering says so instead of an error page.
+- caves uses routes to give each agent's preview a link.
+
 ## Artifacts: `ds artifact`
 
 `https://artifacts.devbox` collects the HTML artifacts that you and Claude
@@ -105,7 +126,11 @@ ds artifact rm shop/load-test        # delete it
 
 ## Docker: `ds d`
 
-`ds d` (or `ds docker`) shows containers grouped by project.
+`ds d` (or `ds docker`) shows containers grouped by project. caves agents'
+containers are grouped by cave (`caves: checkout redesign`), each row named
+by the agent's title and owner (`fixer (ana)`); agents from older caves are
+under `caves` with their container name. Logs, shell, restart, stop and start
+work on them as on any container; `P` (compose actions) doesn't apply.
 
 | Key | |
 |---|---|
@@ -163,6 +188,31 @@ shows the setting in effect. Log in to `gh` (and
 - Screenshots: a helper on the laptop uploads the clipboard image and copies
   its path, which Claude can read. `ds inbox` lists what arrived; files are
   kept 7 days. Set-up: [laptop-setup.md](laptop-setup.md#9-screenshots-for-claude-code).
+
+## caves: agents in a shared room
+
+[caves](https://github.com/Sauhard74/caves) runs cloud agents on the devbox,
+each in its own Docker sandbox, in a room you share with a code. It keeps
+working when the laptop closes.
+
+- `devbox-caves install` builds caves and its sandbox image (a few minutes the
+  first time) and starts it. Run it again to update; `DEVBOX_CAVES_REF` in
+  `~/.devbox/config.env` picks a branch or tag (default `main`).
+- It listens on the devbox only. From the laptop, either `ssh devbox` and run
+  `caves`, or `ssh -L 7421:127.0.0.1:7421 devbox` and open
+  `http://localhost:7421`.
+- Agents can work on your projects in `~/projects`. Their code runs in a
+  container with a quarter of the machine's memory, and ADLC's rules and skills
+  are there read-only. With agent cloud access (`agent_cloud`), each agent also
+  gets AWS credentials of its own: it can create and change, never delete, in
+  the agents' VPC, and the account's audit trail names the agent.
+- Whoever you are in caves can start and stop the machine's projects from it if
+  that name is your login, or is listed in `DEVBOX_CAVES_OPERATORS`
+  (comma-separated) in `~/.devbox/config.env`.
+- `ds doctor` checks that it runs, and that caves and its sandbox image were
+  built together.
+- `ds d` shows the agents' containers grouped by cave, with each agent's
+  title and owner.
 
 ## Terminal
 

@@ -22,3 +22,24 @@ output "region" {
 output "owner" {
   value = var.owner
 }
+
+output "agent_roles" {
+  description = "The roles agents assume (agent_cloud), or null."
+  value = var.agent_cloud ? {
+    read_only = aws_iam_role.agent_read_only[0].arn
+    sandbox   = aws_iam_role.agent_sandbox[0].arn
+  } : null
+}
+
+output "agent_network" {
+  description = "The agents' VPC and subnets (agent_cloud), or null."
+  value = var.agent_cloud ? {
+    vpc_id     = aws_vpc.agents[0].id
+    subnet_ids = aws_subnet.agents[*].id
+  } : null
+}
+
+output "features" {
+  description = "What ds setup offers on the devbox, agent-cloud included when agent_cloud is on."
+  value       = local.machine_features
+}

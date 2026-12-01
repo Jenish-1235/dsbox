@@ -47,9 +47,11 @@ The project is called dsbox; on the machine everything is still called devbox
 - **Projects** (`ds`): create a project from a template, run it as a
   background dev server on a stable port, follow its logs, attach to it, and
   open it at `http://<project>.devbox`, optionally over HTTPS signed by the
-  devbox's own certificate authority.
-- **Docker view** (`ds d`): containers grouped by project, with logs, a shell,
-  restart, ports, database connection strings and disk use.
+  devbox's own certificate authority. `ds route` gives any other port or
+  container such a link too.
+- **Docker view** (`ds d`): containers grouped by project (and caves agents by
+  cave), with logs, a shell, restart, ports, database connection strings and
+  disk use.
 - **Publishing** (`ds publish`): push a project to a new private repository on
   GitHub or GitLab, optionally kept in sync on the other one as well.
 - **Upkeep**: `ds update`, `ds rollback`, `ds doctor`, `ds status`,
@@ -69,6 +71,7 @@ On the operator's machine:
 - The AWS CLI and its Session Manager plugin
 - [OpenTofu](https://opentofu.org) 1.8 or later
 - [just](https://just.systems) and jq
+- Go, which `just new-devbox` is written in
 
 Also a Tailscale account: the devbox joins the developer's tailnet.
 
@@ -93,19 +96,28 @@ git clone https://github.com/Jenish-1235/dsbox.git
 cd dsbox
 ```
 
-1. **Describe the devbox.** Per-devbox values live in a private ops folder,
-   `$DEVBOX_OPS`, set in the environment or in a `.env` file in the repo root.
-   The default is `.ops/` in the repo, which is gitignored.
+1. **Describe the devbox.**
 
    ```sh
-   mkdir -p .ops/envs
-   cp infra/envs/example.tfvars .ops/envs/alex.tfvars   # then edit it
+   just new-devbox
    ```
 
-   The file name is the devbox name and its OpenTofu workspace. `owner` is
-   the developer's Linux user name.
+   It asks for the devbox's name (also its tfvars file and OpenTofu
+   workspace), the developer's Linux user name (`owner`), the AWS profile
+   and region, the alert email, the size, a monthly budget, and the features:
+   caves, ADLC and phone pushes start on; GitLab, agent cloud access and
+   deploy previews start off. It checks the account the profile reaches with
+   `aws sts get-caller-identity`, and writes `$DEVBOX_OPS/envs/alex.tfvars`.
+   No keys are asked or written: each is asked on the devbox that uses it.
 
-2. **Create it.**
+   Per-devbox values live in a private ops folder, `$DEVBOX_OPS`, set in the
+   environment or in a `.env` file in the repo root. The default is `.ops/`
+   in the repo, which is gitignored. By hand instead, copy
+   `infra/envs/example.tfvars` to `$DEVBOX_OPS/envs/alex.tfvars` and edit it.
+
+2. **Create it.** `just new-devbox` offers to plan, shows what the plan
+   creates, and applies only after a yes (No is the default). The same by
+   hand:
 
    ```sh
    just infra-init          # once per checkout
@@ -186,6 +198,11 @@ safer choice. Details: [docs/internals.md](docs/internals.md#publishing-github-o
 - **Containers can't use the instance role.** IMDSv2 is required with a hop
   limit of 1, so processes in Docker containers can't fetch the role's
   credentials.
+- **Agent cloud access is off by default.** With `agent_cloud`, agents reach
+  AWS only through two roles the instance role may assume: one that reads no
+  data, and one that creates and changes but never deletes (ADLC's policies),
+  with a VPC of their own, apart from the devbox's. The instance role gets no
+  more than that.
 - **`instance_admin` is off by default.** Turning it on gives the instance role
   `AdministratorAccess` on the account: anything running on the VM outside a
   container, agents included, can then manage the account.
@@ -218,7 +235,7 @@ it):
 |---|---|
 | `src/` | This repository; `ds update` moves it |
 | `bin/` | `ds` and helper scripts, on PATH |
-| `state/` | What was applied, the previous `ds` for rollback (`*.prev`), the last update check, project ports (`ports.json`), running projects (`running.json`), Caddy routes |
+| `state/` | What was applied, the previous `ds` for rollback (`*.prev`), the last update check, project ports (`ports.json`), running projects (`running.json`), routes from `ds route` (`routes.json`), Caddy routes |
 | `backups/` | Copies of files an update replaced, one folder per run |
 | `logs/` | Dev server output (`<project>.log`) and the notify log |
 | `templates/` | The developer's own project templates for `ds new` |
@@ -241,7 +258,7 @@ detection, project links and notifications work is in
 | `components/` | What `ds` installs and checks for the developer: `shell`, `tmux`, `toolchain`, `updates`, `web`, `restore`, `welcome`, `claude` |
 | `config/devbox.env` | Non-secret machine settings |
 | `provision/` | `provision.sh` (root) and `user.sh` (the developer's tools); see [provision/README.md](provision/README.md) |
-| `infra/` | OpenTofu, one workspace per devbox; `envs/example.tfvars` is the template |
+| `infra/` | OpenTofu, one workspace per devbox; `envs/example.tfvars` is the template, and `new-devbox/` is `just new-devbox` |
 | `laptop/` | Screenshot paste helpers for Windows and macOS |
 | `scripts/` | `vm-run.sh` (run a command on a devbox over SSM) and the shell lint list |
 | `install.sh` | Clones the repo into `~/.devbox/src`, builds `ds` and applies the components |

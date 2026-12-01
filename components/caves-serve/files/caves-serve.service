@@ -1,0 +1,13 @@
+[Unit]
+Description=caves: cloud agents in a shared room, each in its own sandbox (caves serve on 127.0.0.1:7421)
+# Nothing to run until devbox-caves install has built caves.
+ConditionPathExists=%h/.devbox/bin/caves
+
+[Service]
+ExecStart=%h/.devbox/bin/devbox-caves serve
+Environment=PATH=%h/.devbox/bin:%h/.local/bin:%h/.cargo/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,5 +1,9 @@
 locals {
   availability_zone = var.availability_zone != "" ? var.availability_zone : "${var.region}a"
+
+  # Every feature the operator chose, for ds setup on the machine: agent cloud
+  # access is a variable of its own because it creates resources here.
+  machine_features = distinct(concat(var.features, var.agent_cloud ? ["agent-cloud"] : []))
 }
 
 data "aws_caller_identity" "current" {
@@ -130,6 +134,7 @@ resource "aws_instance" "devbox" {
     hostname       = var.hostname
     timezone       = var.timezone
     data_volume_id = replace(aws_ebs_volume.data.id, "-", "")
+    features       = join(",", local.machine_features)
   })
 
   tags = {
@@ -139,6 +144,13 @@ resource "aws_instance" "devbox" {
   lifecycle {
     # New Ubuntu AMIs and user_data tweaks must never silently replace or reboot the machine.
     ignore_changes = [ami, user_data]
+
+    # A precondition rather than a validation of features: the rule needs a
+    # second variable, agent_cloud.
+    precondition {
+      condition     = var.agent_cloud || !contains(var.features, "deploy-previews")
+      error_message = "The deploy-previews feature needs agent cloud access: set agent_cloud = true, or remove deploy-previews from features."
+    }
   }
 }
 
