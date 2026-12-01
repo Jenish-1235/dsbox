@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/Jenish-1235/dsbox/internal/newdevbox"
 )
@@ -33,10 +35,18 @@ type flagAnswers struct{ opts options }
 // machine checks every answer at once, before anything reaches AWS, so a
 // script learns all its mistakes in one run.
 func (flagAnswers) machine(_ context.Context, d *draft) error {
+	profiles := loadProfiles()
 	if d.Region == "" {
-		d.Region = profileRegion(loadProfiles(), d.Profile)
+		d.Region = profileRegion(profiles, d.Profile)
 	}
 	_, err := d.answers()
+	// The region defaults to the profile's, so a profile that isn't there
+	// would otherwise show only as a missing region. "default" can come from
+	// environment variables alone, so it is left to the account check.
+	if _, known := findProfile(profiles, d.Profile); !known && d.Profile != "" && d.Profile != "default" {
+		missing := fmt.Errorf("profile: no profile %s in ~/.aws/config or ~/.aws/credentials (aws configure --profile %s for access keys, or aws configure sso)", d.Profile, d.Profile)
+		err = errors.Join(missing, err)
+	}
 	return err
 }
 
