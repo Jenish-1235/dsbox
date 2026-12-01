@@ -3,7 +3,8 @@
 Machine-level setup for the devbox, as code. `provision.sh` runs as root and
 sets up the machine: data disk tuning, swap,
 sysctl, packages, GitHub CLI, the developer's account (`--user`; on a machine that's already set up it defaults to the one account with `~/.devbox`),
-the memory guard (earlyoom), Docker, Tailscale, lingering, `/etc/devbox/` and
+the memory guard (earlyoom), Docker, the firewall that keeps caves' sandboxes
+to the internet (`sandboxnet`), Tailscale, lingering, `/etc/devbox/` and
 project names (dnsmasq + Caddy, http and https). `user.sh` installs their own tools (mise and the
 tools it manages, `just`, Rust, Claude Code); `provision.sh` runs it as the developer.
 
