@@ -35,6 +35,7 @@ const usage = `ds runs your projects and keeps your devbox set up.
 
 Projects:
   ds                        list projects and their links (same as ds ls)
+  ds ls --json              the same for programs: [{name, running, url}, …]
   ds new                    pick a template (or empty) and a name, then start it
   ds new <template> <name>  the same, without questions
   ds templates              list the templates

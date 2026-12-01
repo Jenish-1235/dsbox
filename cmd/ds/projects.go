@@ -2,12 +2,16 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 
 	"charm.land/huh/v2"
@@ -31,13 +35,16 @@ func isProjectCommand(cmd string) bool {
 func runProject(ctx context.Context, l layout.Layout, cmd string, rest []string, stdout io.Writer) error {
 	d := devproj.Dev{S: devproj.LoadSettings(l), Out: ui.New(os.Stdout), W: stdout}
 	flags, pos := splitFlags(rest)
+	if err := checkFlags(cmd, flags); err != nil {
+		return err
+	}
 	arg := ""
 	if len(pos) > 0 {
 		arg = pos[0]
 	}
 	switch cmd {
 	case "ls", "list":
-		return listProjects(ctx, d, flags["--brief"])
+		return listProjects(ctx, d, flags["--brief"], flags["--json"])
 	case "up", "start":
 		p, err := d.Resolve(arg)
 		if err != nil {
@@ -100,6 +107,30 @@ func runProject(ctx context.Context, l layout.Layout, cmd string, rest []string,
 	return fmt.Errorf("unknown project command %q", cmd)
 }
 
+// projectFlags lists the flags each project command takes. Any other flag is
+// an error: a misspelt or newer flag must not be ignored as if it worked.
+var projectFlags = map[string][]string{
+	"ls":   {"--brief", "--json"},
+	"list": {"--brief", "--json"},
+	"logs": {"-f", "--follow"},
+	"log":  {"-f", "--follow"},
+}
+
+// checkFlags reports the first flag, in sorted order, that cmd doesn't take.
+func checkFlags(cmd string, flags map[string]bool) error {
+	takes := projectFlags[cmd]
+	for _, f := range slices.Sorted(maps.Keys(flags)) {
+		if slices.Contains(takes, f) {
+			continue
+		}
+		if len(takes) == 0 {
+			return fmt.Errorf("ds %s takes no flags, not %s", cmd, f)
+		}
+		return fmt.Errorf("ds %s doesn't take %s (it takes %s)", cmd, f, strings.Join(takes, ", "))
+	}
+	return nil
+}
+
 // splitFlags separates -x/--xyz flags from positional arguments.
 func splitFlags(args []string) (map[string]bool, []string) {
 	flags := map[string]bool{}
@@ -116,8 +147,18 @@ func splitFlags(args []string) (map[string]bool, []string) {
 
 // listProjects prints projects. --brief is read at every shell start: only
 // running projects, "<name>\t<url>" per line, and nothing at all when none run.
-func listProjects(ctx context.Context, d devproj.Dev, brief bool) error {
+// --json is for programs: a JSON array of {name, running, url}, [] when there
+// are none, and nothing else on stdout.
+func listProjects(ctx context.Context, d devproj.Dev, brief, asJSON bool) error {
 	rows := d.List(ctx, brief)
+	if asJSON {
+		if rows == nil {
+			rows = []devproj.Status{}
+		}
+		enc := json.NewEncoder(d.W)
+		enc.SetEscapeHTML(false)
+		return enc.Encode(rows)
+	}
 	if brief {
 		for _, r := range rows {
 			fmt.Fprintf(d.W, "%s\t%s\n", r.Name, r.URL)
