@@ -47,3 +47,6 @@
   them for agents' previews.
 - `ds d` groups caves agents' containers by cave (`caves: <cave>`), each named
   by the agent's title and owner; older caves agents are under `caves`.
+- `agent_cloud` (off by default): agents on the devbox get AWS through two
+  roles from ADLC's policies (read-only; create and change, never delete) and a
+  VPC of their own in the same account. The instance role may assume only them.
