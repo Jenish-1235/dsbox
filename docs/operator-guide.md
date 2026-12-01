@@ -260,7 +260,10 @@ git clone https://github.com/Jenish-1235/dsbox.git ~/.devbox/src
 
 `install.sh` builds `ds` and applies every component. `ds doctor` then checks
 the whole machine. Logins (`gh`, `glab`, Claude Code) are the developer's to
-make; see [laptop-setup.md](laptop-setup.md).
+make; see [laptop-setup.md](laptop-setup.md). On a devbox made with caves,
+caves then installs itself in the background (a few minutes): right away if
+the developer's GitHub login can clone it, else as soon as `ds setup` has
+signed them in, since its repository is private.
 
 ## Working with a devbox
 
