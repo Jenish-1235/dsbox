@@ -4,6 +4,7 @@ package dockui
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -17,6 +18,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // apiPrefix pins the Engine API version. Docker 29 accepts 1.44 and later.
@@ -79,8 +83,33 @@ func (c Container) Name() string {
 // Project is the compose project, or "" for a stand-alone container.
 func (c Container) Project() string { return c.Labels["com.docker.compose.project"] }
 
-// Service is the compose service, or the container name.
+// caves labels each agent's container: caves.agent=<agent id>, and since
+// rooms ("caves") were added, caves.cave=<cave title>, caves.title=<agent
+// title> and caves.owner=<person>. The values are free text typed by people,
+// so they are cleaned before they reach the screen.
+const (
+	labelAgent = "caves.agent"
+	labelCave  = "caves.cave"
+	labelTitle = "caves.title"
+	labelOwner = "caves.owner"
+)
+
+// Agent is the caves agent the container runs, or "" for any other container.
+func (c Container) Agent() string { return c.Labels[labelAgent] }
+
+// Cave is the title of the caves room the agent is in, or "" (older caves).
+func (c Container) Cave() string { return cleanLabel(c.Labels[labelCave]) }
+
+// Service is the compose service, or for a caves agent its title and owner
+// ("fixer (ana)"), or else the container name.
 func (c Container) Service() string {
+	if c.Agent() != "" {
+		name := cmp.Or(cleanLabel(c.Labels[labelTitle]), c.Name())
+		if owner := cleanLabel(c.Labels[labelOwner]); owner != "" {
+			name += " (" + owner + ")"
+		}
+		return name
+	}
 	if s := c.Labels["com.docker.compose.service"]; s != "" {
 		if n := c.Labels["com.docker.compose.container-number"]; n != "" && n != "1" {
 			return s + "-" + n
@@ -88,6 +117,19 @@ func (c Container) Service() string {
 		return s
 	}
 	return c.Name()
+}
+
+// cleanLabel makes a label's text one plain line: no escape sequences or
+// control characters (a newline would break the list), spaces collapsed.
+func cleanLabel(s string) string {
+	s = ansi.Strip(s)
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
 }
 
 // ShortID is the 12-character id.

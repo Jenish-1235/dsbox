@@ -56,7 +56,7 @@ Terminal
   Ctrl-R                      search every command you've run
   z <folder>                  jump to a folder you've visited
   lg                          git (lazygit)
-  ds d                        Docker by project: logs, shell, restart, ports, DB connection strings, disk
+  ds d                        Docker by project (caves agents by cave): logs, shell, restart, ports, DB connection strings, disk
   lzd                         Docker, the raw view (lazydocker)
   ports                       what's listening, and which program
 

@@ -45,7 +45,8 @@ Projects:
   ds attach [name]          open its window (Ctrl-b d leaves it running)
   ds url [name]             print its link
   ds restore                start the projects that ran before a reboot (runs at boot)
-  ds docker                 containers by project: logs, shell, ports, disk (ds d)
+  ds docker                 containers by project (caves agents by cave): logs, shell,
+                            ports, disk (ds d)
 
 Links to anything else (a server outside ds, a container):
   ds route add <name> <target>   https://<name>.devbox → target: a port (5173) or

@@ -248,7 +248,10 @@ func (m Model) groupLine(g Group, selected bool) string {
 		mark = stCyan().Render("▌") + " "
 	}
 	name := stBold().Render(g.Name)
-	if !g.Compose() {
+	switch g.Kind {
+	case KindCaves:
+		name = stBold().Render(g.Name) + stDim().Render(" (agents)")
+	case KindOther:
 		name = stBold().Render("Other") + stDim().Render(" (not compose)")
 	}
 	counts := fmt.Sprintf("%d/%d running", g.Running(), len(g.Containers))
