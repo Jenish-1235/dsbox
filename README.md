@@ -47,7 +47,8 @@ The project is called dsbox; on the machine everything is still called devbox
 - **Projects** (`ds`): create a project from a template, run it as a
   background dev server on a stable port, follow its logs, attach to it, and
   open it at `http://<project>.devbox`, optionally over HTTPS signed by the
-  devbox's own certificate authority.
+  devbox's own certificate authority. `ds route` gives any other port or
+  container such a link too.
 - **Docker view** (`ds d`): containers grouped by project, with logs, a shell,
   restart, ports, database connection strings and disk use.
 - **Publishing** (`ds publish`): push a project to a new private repository on
@@ -218,7 +219,7 @@ it):
 |---|---|
 | `src/` | This repository; `ds update` moves it |
 | `bin/` | `ds` and helper scripts, on PATH |
-| `state/` | What was applied, the previous `ds` for rollback (`*.prev`), the last update check, project ports (`ports.json`), running projects (`running.json`), Caddy routes |
+| `state/` | What was applied, the previous `ds` for rollback (`*.prev`), the last update check, project ports (`ports.json`), running projects (`running.json`), routes from `ds route` (`routes.json`), Caddy routes |
 | `backups/` | Copies of files an update replaced, one folder per run |
 | `logs/` | Dev server output (`<project>.log`) and the notify log |
 | `templates/` | The developer's own project templates for `ds new` |

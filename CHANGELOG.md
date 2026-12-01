@@ -39,3 +39,7 @@
   caves and its sandbox image from one commit and runs them as a user service
   on 127.0.0.1:7421, with the projects, ADLC and a memory limit set for the
   machine; `ds doctor` checks it.
+- `ds route add <name> <target>`: a `<name>.devbox` link (http and https) to
+  any port or `host:port`, such as a Docker container, not only a project;
+  `ds route rm` and `ds route ls [--json]`. Routes survive reboots; caves uses
+  them for agents' previews.
