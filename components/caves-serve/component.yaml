@@ -31,4 +31,4 @@ checks:
   # this machine's services. A few seconds; "not checked" without Docker.
   - name: sandbox network
     run: ~/.devbox/bin/devbox-caves sandbox-network
-    fix: a sandbox must not reach these; block them for docker0 (DOCKER-USER and INPUT), then devbox-caves sandbox-network checks again
+    fix: sudo ~/.devbox/src/provision/provision.sh --only sandboxnet firewalls caves0, the bridge caves runs sandboxes on; then devbox-caves sandbox-network checks again

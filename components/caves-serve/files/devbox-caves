@@ -15,9 +15,10 @@
 #   devbox-caves status
 #       Whether the installed caves and the sandbox image are one build.
 #   devbox-caves sandbox-network [<docker network>]
-#       Whether a sandbox, on the network sandboxes use (default bridge),
-#       reaches the instance's credentials, the tailnet or this machine's
-#       services: what it reaches, and a failure, if it does.
+#       Whether a sandbox, on the network sandboxes use (caves-sandbox once
+#       caves has made it, else bridge), reaches the instance's credentials,
+#       the tailnet or this machine's services: what it reaches, and a
+#       failure, if it does.
 #
 # Settings, in ~/.devbox/config.env or the environment:
 #   DEVBOX_CAVES_REPO       where caves comes from (default https://github.com/Sauhard74/caves)
@@ -184,9 +185,15 @@ status() {
 # image, on the network sandboxes use, tries each; nothing is pulled. Prints
 # one line and fails when anything answers.
 sandbox_network() {
-  local network=${1:-bridge} name=devbox-caves-netcheck-$$ self port out open
+  local network=${1:-} name=devbox-caves-netcheck-$$ self port out open
   docker info >/dev/null 2>&1 || { echo "not checked: Docker isn't running"; return 0; }
   docker image inspect "$image" >/dev/null 2>&1 || { echo "not checked: no $image (devbox-caves install)"; return 0; }
+  # caves runs sandboxes on its own network, caves-sandbox, made when missing;
+  # older caves ran sandboxes on Docker's default bridge.
+  if [[ -z $network ]]; then
+    network=bridge
+    if docker network inspect caves-sandbox >/dev/null 2>&1; then network=caves-sandbox; fi
+  fi
   # Tailscale's resolver, then every port this machine listens on, at the
   # Docker host and at this machine's tailnet address.
   local targets=(100.100.100.100:53 100.100.100.100:80)
@@ -219,10 +226,10 @@ PROBE
     awk '{ seen[$1] = seen[$1] (seen[$1] == "" ? "" : ",") $2 } END { for (h in seen) print h ":" seen[h] }' |
     sort -V | paste -sd ' ')
   if [[ -n $open ]]; then
-    echo "a sandbox reaches $open"
+    echo "a sandbox on $network reaches $open"
     return 1
   fi
-  echo "a sandbox reaches neither instance credentials, the tailnet nor this machine (${out##*$'\n'})"
+  echo "a sandbox on $network reaches neither instance credentials, the tailnet nor this machine (${out##*$'\n'})"
 }
 
 case ${1:-} in
