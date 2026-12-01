@@ -256,17 +256,60 @@ The `caves-serve` component installs `~/.devbox/bin/devbox-caves` and the
   `caves-sandbox:dev` with what was recorded, so a binary or image rebuilt on
   its own is reported.
 - `devbox-caves sandbox-network` (a `ds doctor` check) starts a throwaway
-  `caves-sandbox:dev` container on the network caves' sandboxes use (`bridge`;
-  another as its argument) and lists what answers: an IMDSv2 token or
-  credentials at 169.254.169.254, Tailscale's resolver (100.100.100.100), and
-  every port this machine listens on (`ss -ltn`), at `host.docker.internal`
-  (the Docker host) and at the machine's tailnet address. It fails when
-  anything answers, and says "not checked" without Docker or the image; it
-  never pulls. The instance's credentials are kept from containers by the
-  instance's metadata settings (IMDSv2 only, hop limit 1: `infra/main.tf`);
-  services on 127.0.0.1 by their address. Nothing on the machine yet keeps a
-  sandbox from the tailnet or from services listening on every address
-  (ssh, Caddy).
+  `caves-sandbox:dev` container on the network caves' sandboxes use
+  (`caves-sandbox` once caves has made it, else Docker's `bridge`, as older
+  caves used; another as its argument) and lists what answers: an IMDSv2
+  token or credentials at 169.254.169.254, Tailscale's resolver
+  (100.100.100.100), and every port this machine listens on (`ss -ltn`), at
+  `host.docker.internal` (the Docker host) and at the machine's tailnet
+  address. Its line names the network. It fails when anything answers, and
+  says "not checked" without Docker or the image; it never pulls. What keeps
+  a sandbox from each is in [Sandbox network](#sandbox-network).
+
+## Sandbox network
+
+caves runs every sandbox on its Docker network `caves-sandbox`, the bridge
+`caves0`, with `enable_icc=false` so that sandboxes don't reach each other.
+Provision step `sandboxnet` firewalls `caves0`:
+
+| A sandbox reaching | is kept from it by |
+|---|---|
+| The instance's credentials (169.254.169.254) | The instance's metadata settings, IMDSv2 only and hop limit 1 (`infra/main.tf`); the firewall drops 169.254.0.0/16 too |
+| This machine, at any of its addresses (ssh, Caddy, dev servers on 0.0.0.0) | The firewall: only replies to connections the machine made come in, which is how Caddy reaches an agent's dev server |
+| Services on 127.0.0.1 | Their address |
+| The tailnet, Tailscale's resolver 100.100.100.100 among it | The firewall: 100.64.0.0/10 and fd7a:115c:a1e0::/48 are dropped |
+| The VPC, other containers, private networks | The firewall: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, IPv6 ULA (fc00::/7), and multicast, link-local and reserved ranges are dropped |
+| DNS | Allowed to the resolvers in `/run/systemd/resolve/resolv.conf` (the VPC's, 172.31.0.2 in the default VPC, which Docker gives containers) and the VPC resolver's other address, 169.254.169.253 |
+| The internet | Nothing: package registries, GitHub and AWS's APIs stay open |
+
+- `/usr/local/sbin/devbox-sandbox-firewall` (from
+  `provision/sandbox-firewall.sh`) loads the rules as one nftables table,
+  `inet devbox-sandbox`, replaced whole on every load; it touches no other
+  table. `--print` shows the rules it would load, without root.
+- It is a table of its own rather than rules in Docker's `DOCKER-USER`: in
+  nftables a drop in any table is final, but an accept only ends the chain it
+  is in. Tailscale's `ts-forward` chain accepts everything leaving on
+  `tailscale0`, and comes before `DOCKER-USER` in `FORWARD` whenever
+  tailscaled started after Docker, so `DOCKER-USER` would never see a
+  sandbox's packets to the tailnet.
+- `devbox-sandbox-firewall.service` loads it at boot, after the network is up
+  (to read the resolver) and before Docker starts any container. Docker and
+  Tailscale restarts leave the table alone. If the machine's resolver changes,
+  `sudo systemctl restart devbox-sandbox-firewall` loads it again;
+  `sudo nft list table inet devbox-sandbox` shows what is loaded.
+- `inet` covers IPv6 too. Docker gives `caves0` no IPv6 here (the network is
+  IPv4 only, and IPv6 is off inside its containers), but the same rules hold
+  if it ever does.
+- The rules key on `caves0`, so they hold whatever subnet Docker picks, and
+  load before the network exists. Containers on other networks, the
+  developer's own among them, are unaffected; so is a caves sandbox on
+  `bridge`, as older caves made them.
+- `scripts/e2e-sandbox-firewall.sh` shows the rules at work without root: a
+  throwaway container with `NET_ADMIN` in its own network namespace only
+  loads them on an interface it names `caves0`, beside chains that accept
+  everything, and routes for a second one. Every address it should not reach
+  answers before the rules are loaded, and none does after, while DNS, the
+  internet and a connection to the sandbox's server still work.
 
 ## First login: `ds setup`
 
@@ -364,6 +407,8 @@ sends its pushes this way, titled `caves`.
 | No update notices | `journalctl --user -u devbox-check-updates`; lingering must be on (`provision.sh --only linger`) |
 | `ds update` refuses | Local changes in `~/.devbox/src`: commit or discard them |
 | A process was killed | earlyoom; `ds doctor` reports it |
+| A caves sandbox reaches this machine or the tailnet | `devbox-caves sandbox-network`; `systemctl status devbox-sandbox-firewall` (`provision.sh --only sandboxnet`) |
+| A caves sandbox can't resolve names | The firewall allows DNS only to the resolvers it read at boot: `devbox-sandbox-firewall --print`, then `sudo systemctl restart devbox-sandbox-firewall` |
 | Phone pushes don't arrive | `ds notify` shows whether they're on; `~/.devbox/logs/notify.log` |
 
 ## Publishing: GitHub or GitLab
