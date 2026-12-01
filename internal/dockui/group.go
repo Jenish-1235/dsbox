@@ -12,9 +12,25 @@ import (
 // OtherGroup holds containers that aren't part of a compose project.
 const OtherGroup = "Other"
 
-// Group is a compose project and its containers.
+// CavesGroup is the name of the group of caves agents that have no cave
+// label (older caves); with one, the group is "caves: <cave title>".
+const CavesGroup = "caves"
+
+// GroupKind is what a group is: a compose project, a caves room, or the rest.
+type GroupKind int
+
+// Kinds, in the order the list shows them.
+const (
+	KindCompose GroupKind = iota
+	KindCaves
+	KindOther
+)
+
+// Group is a compose project, a caves room (its agents' containers), or the
+// other containers.
 type Group struct {
 	Name       string
+	Kind       GroupKind
 	Dir        string // the compose working directory, if known
 	Containers []Container
 }
@@ -31,24 +47,41 @@ func (g Group) Running() int {
 }
 
 // Compose reports whether the group is a compose project.
-func (g Group) Compose() bool { return g.Name != OtherGroup }
+func (g Group) Compose() bool { return g.Kind == KindCompose }
 
-// GroupByProject groups containers by compose project, projects sorted by
-// name and stand-alone containers last under Other. Within a group,
-// containers are sorted by service.
+// groupOf is the group c belongs in: a caves agent's cave (whatever else
+// its labels say), its compose project, or Other.
+func groupOf(c Container) (string, GroupKind) {
+	switch {
+	case c.Agent() != "":
+		if cave := c.Cave(); cave != "" {
+			return CavesGroup + ": " + cave, KindCaves
+		}
+		return CavesGroup, KindCaves
+	case c.Project() != "":
+		return c.Project(), KindCompose
+	}
+	return OtherGroup, KindOther
+}
+
+// GroupByProject groups containers by compose project, then caves agents by
+// cave, then stand-alone containers last under Other; each kind sorted by
+// name. Within a group, containers are sorted by service (for caves agents,
+// their title).
 func GroupByProject(cs []Container) []Group {
-	idx := map[string]int{}
+	type key struct {
+		name string
+		kind GroupKind
+	}
+	idx := map[key]int{}
 	var groups []Group
 	for _, c := range cs {
-		name := c.Project()
-		if name == "" {
-			name = OtherGroup
-		}
-		i, ok := idx[name]
+		name, kind := groupOf(c)
+		i, ok := idx[key{name, kind}]
 		if !ok {
 			i = len(groups)
-			idx[name] = i
-			groups = append(groups, Group{Name: name})
+			idx[key{name, kind}] = i
+			groups = append(groups, Group{Name: name, Kind: kind})
 		}
 		if groups[i].Dir == "" {
 			groups[i].Dir = c.Labels["com.docker.compose.project.working_dir"]
@@ -56,13 +89,7 @@ func GroupByProject(cs []Container) []Group {
 		groups[i].Containers = append(groups[i].Containers, c)
 	}
 	slices.SortFunc(groups, func(a, b Group) int {
-		if (a.Name == OtherGroup) != (b.Name == OtherGroup) {
-			if a.Name == OtherGroup {
-				return 1
-			}
-			return -1
-		}
-		return cmp.Compare(a.Name, b.Name)
+		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Name, b.Name))
 	})
 	for _, g := range groups {
 		slices.SortFunc(g.Containers, func(a, b Container) int {
