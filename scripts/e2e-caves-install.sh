@@ -135,6 +135,7 @@ sleep "${FAKE_BUILD_SECONDS:-6}"
 mkdir -p target/release
 cat >target/release/caves <<'CAVES'
 #!/bin/bash
+[[ "$*" == "serve --help" ]] && { echo "Usage: caves serve [--listen <address>] (fake)"; exit 0; }
 echo "fake caves: $*"
 exec sleep 3600
 CAVES
