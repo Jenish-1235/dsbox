@@ -35,3 +35,7 @@
   instead of ignoring them.
 - `ds ls --json`: every project as JSON (name, running, url), for programs
   such as caves.
+- caves on the devbox (`caves-serve` component): `devbox-caves install` builds
+  caves and its sandbox image from one commit and runs them as a user service
+  on 127.0.0.1:7421, with the projects, ADLC and a memory limit set for the
+  machine; `ds doctor` checks it.

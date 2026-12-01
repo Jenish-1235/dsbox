@@ -81,6 +81,7 @@ os: linux                 # optional: skip the component elsewhere (e.g. a Mac)
 | `restore` | Starts the projects that were running before a reboot |
 | `welcome` | The status line in new terminals, tips, and the cheatsheet |
 | `claude` | Claude Code instructions for the machine, and its bell and phone hooks |
+| `caves-serve` | caves as a user service (`devbox-caves serve`), and `devbox-caves` to build and install it |
 
 Before `ds` replaces a file, it copies the old one to
 `~/.devbox/backups/<timestamp>/`, one folder per run; `ds diff` shows how the installed files differ from the managed
@@ -199,6 +200,28 @@ after waiting up to 60 seconds for Docker: it starts every recorded project
 that isn't running and prints nothing when there's nothing to do. Logs:
 `journalctl --user -u devbox-restore`. Docker Compose services come back on
 their own when they have `restart: unless-stopped`.
+
+## caves
+
+The `caves-serve` component installs `~/.devbox/bin/devbox-caves` and the
+`caves-serve` user service. Building caves takes minutes, longer than an
+`after_apply` hook may run, so the component doesn't build it:
+`devbox-caves install` does, and until then the service's
+`ConditionPathExists` keeps it from starting.
+
+- `devbox-caves install` clones caves into `~/.devbox/caves` (with `gh`, so a
+  private repository works), moves it to `DEVBOX_CAVES_REF`, builds the sandbox
+  image (`make sandbox-image`) and the binary, and installs the binary only once
+  both are built. It records the commit, the binary's sha256 and the image ID in
+  `~/.devbox/state/caves.json`. `--from <checkout>` builds that checkout as it
+  is; `--no-restart` leaves the service alone.
+- `devbox-caves serve` starts `caves serve --repos ~/projects` with the
+  developer's login and `DEVBOX_CAVES_OPERATORS` as operators,
+  `--sandbox-share ~/.devbox/adlc`, and `--sandbox-memory` set to a quarter of
+  the machine's memory, between 1 and 16 GiB.
+- `devbox-caves status` (a `ds doctor` check) compares the installed binary and
+  `caves-sandbox:dev` with what was recorded, so a binary or image rebuilt on
+  its own is reported.
 
 ## Memory guard
 

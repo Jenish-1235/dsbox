@@ -164,6 +164,27 @@ shows the setting in effect. Log in to `gh` (and
   its path, which Claude can read. `ds inbox` lists what arrived; files are
   kept 7 days. Set-up: [laptop-setup.md](laptop-setup.md#9-screenshots-for-claude-code).
 
+## caves: agents in a shared room
+
+[caves](https://github.com/Sauhard74/caves) runs cloud agents on the devbox,
+each in its own Docker sandbox, in a room you share with a code. It keeps
+working when the laptop closes.
+
+- `devbox-caves install` builds caves and its sandbox image (a few minutes the
+  first time) and starts it. Run it again to update; `DEVBOX_CAVES_REF` in
+  `~/.devbox/config.env` picks a branch or tag (default `main`).
+- It listens on the devbox only. From the laptop, either `ssh devbox` and run
+  `caves`, or `ssh -L 7421:127.0.0.1:7421 devbox` and open
+  `http://localhost:7421`.
+- Agents can work on your projects in `~/projects`. Their code runs in a
+  container with a quarter of the machine's memory, and ADLC's rules and skills
+  are there read-only.
+- Whoever you are in caves can start and stop the machine's projects from it if
+  that name is your login, or is listed in `DEVBOX_CAVES_OPERATORS`
+  (comma-separated) in `~/.devbox/config.env`.
+- `ds doctor` checks that it runs, and that caves and its sandbox image were
+  built together.
+
 ## Terminal
 
 | Keys | |
