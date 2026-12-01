@@ -50,3 +50,5 @@
 - `agent_cloud` (off by default): agents on the devbox get AWS through two
   roles from ADLC's policies (read-only; create and change, never delete) and a
   VPC of their own in the same account. The instance role may assume only them.
+- caves on a machine with `agent_cloud`: `devbox-caves serve` passes the agent
+  roles and region, so each agent's sandbox gets AWS credentials of its own.

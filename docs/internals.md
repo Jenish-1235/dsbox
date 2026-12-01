@@ -236,7 +236,11 @@ The `caves-serve` component installs `~/.devbox/bin/devbox-caves` and the
 - `devbox-caves serve` starts `caves serve --repos ~/projects` with the
   developer's login and `DEVBOX_CAVES_OPERATORS` as operators,
   `--sandbox-share ~/.devbox/adlc`, and `--sandbox-memory` set to a quarter of
-  the machine's memory, between 1 and 16 GiB.
+  the machine's memory, between 1 and 16 GiB. On a machine set up with
+  `agent_cloud`, it also passes the agent roles and the region
+  (`--aws-sandbox-role`, `--aws-read-only-role`, `--aws-region`), once it has
+  checked the sandbox role can be assumed; each agent's sandbox then gets its
+  own short-lived credentials.
 - `ds d` groups containers labelled `caves.agent` by `caves.cave` (the cave's
   title; `caves` alone without it) between the compose projects and Other,
   and names each by `caves.title` and `caves.owner` (falling back to the

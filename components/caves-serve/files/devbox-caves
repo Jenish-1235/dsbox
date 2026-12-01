@@ -110,6 +110,27 @@ sandbox_memory() {
   printf '%sm' "$mib"
 }
 
+# The region this machine runs in, from the instance's metadata (IMDSv2).
+instance_region() {
+  local token
+  token=$(curl -sf -m 2 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token) || return 1
+  curl -sf -m 2 -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/placement/region
+}
+
+# caves serve's AWS flags, one per line, when the machine was set up with
+# agent_cloud (infra/agents.tf): the agent roles, named the way OpenTofu names
+# them, and the region. Nothing when they can't be used, so a machine without
+# agent_cloud runs caves exactly as before.
+aws_flags() {
+  local region account role
+  region=$(instance_region) || return 0
+  account=$(aws sts get-caller-identity --query Account --output text --region "$region" 2>/dev/null) || return 0
+  role="arn:aws:iam::$account:role/${DEVBOX_HOST:-devbox}-$USER-agent"
+  aws sts assume-role --role-arn "$role-sandbox" --role-session-name devbox-caves-check \
+    --duration-seconds 900 --region "$region" >/dev/null 2>&1 || return 0
+  printf '%s\n' --aws-sandbox-role "$role-sandbox" --aws-read-only-role "$role-read-only" --aws-region "$region"
+}
+
 serve() {
   load_settings
   local args=(serve --repos "${DEVBOX_PROJECTS_DIR:-$HOME/projects}" --sandbox-memory "$(sandbox_memory)" --operator "$USER")
@@ -120,6 +141,10 @@ serve() {
   done
   # ADLC's rules and skills, read-only in every sandbox.
   if [[ -d $HOME/.devbox/adlc ]]; then args+=(--sandbox-share "$HOME/.devbox/adlc"); fi
+  # Each agent's sandbox gets AWS credentials for its own session.
+  local aws
+  mapfile -t aws < <(aws_flags)
+  args+=("${aws[@]}")
   exec "$bin" "${args[@]}"
 }
 
