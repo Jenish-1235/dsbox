@@ -48,7 +48,7 @@
         "StringEquals": {
           "aws:ResourceTag/caves:devbox": "${aws:PrincipalTag/caves:devbox}"
         },
-        "StringLike": {
+        "ArnLike": {
           "ec2:Vpc": "arn:aws:ec2:*:*:vpc/${aws:PrincipalTag/caves:vpc}"
         },
         "Null": {
