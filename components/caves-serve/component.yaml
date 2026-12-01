@@ -27,3 +27,8 @@ checks:
   - name: caves and its sandbox image built together
     run: ~/.devbox/bin/devbox-caves status
     fix: devbox-caves install
+  # Roadmap A4: no sandbox reaches the instance's credentials, the tailnet or
+  # this machine's services. A few seconds; "not checked" without Docker.
+  - name: sandbox network
+    run: ~/.devbox/bin/devbox-caves sandbox-network
+    fix: a sandbox must not reach these; block them for docker0 (DOCKER-USER and INPUT), then devbox-caves sandbox-network checks again
