@@ -57,6 +57,7 @@ GitHub or GitLab (DEVBOX_FORGE in ds config; github when unset):
 Claude Code:
   ds notify setup           phone pushes when Claude is done or needs you (ntfy)
   ds notify [off|<message>] show whether they're on, stop them, or send one
+  ds notify --title <title> <message>  send one with that title (default: the folder's name)
   ds inbox                  screenshots sent from the laptop (Ctrl+Alt+V), newest first
 
 Artifacts (HTML design docs, reports, dashboards on https://artifacts.devbox):

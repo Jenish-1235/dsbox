@@ -61,7 +61,27 @@ func runNotify(ctx context.Context, l layout.Layout, args []string, stdin io.Rea
 		}
 		return nil
 	}
-	return notifyByHand(ctx, l, strings.Join(args, " "), out)
+	title, message, err := byHandArgs(args)
+	if err != nil {
+		return err
+	}
+	return notifyByHand(ctx, l, title, message, out)
+}
+
+// byHandArgs reads ds notify [--title <title>] <message>. Without --title the
+// push is titled after the folder it is sent from; programs that send from
+// elsewhere (caves) name themselves.
+func byHandArgs(args []string) (title, message string, err error) {
+	if len(args) > 0 && args[0] == "--title" {
+		if len(args) < 2 || strings.TrimSpace(args[1]) == "" {
+			return "", "", errors.New("ds notify --title needs a title: ds notify --title <title> <message>")
+		}
+		title, args = args[1], args[2:]
+		if strings.TrimSpace(strings.Join(args, " ")) == "" {
+			return "", "", errors.New("ds notify --title " + shellQuote(title) + " needs a message after the title")
+		}
+	}
+	return title, strings.Join(args, " "), nil
 }
 
 func notifyStatus(l layout.Layout, out ui.Printer) error {
@@ -147,7 +167,7 @@ func notifyHook(ctx context.Context, l layout.Layout, stdin io.Reader) error {
 
 // notifyByHand sends message, titled with the current folder's name. It only
 // warns on failure, so it's safe at the end of scripts and in hooks.
-func notifyByHand(ctx context.Context, l layout.Layout, message string, out ui.Printer) error {
+func notifyByHand(ctx context.Context, l layout.Layout, title, message string, out ui.Printer) error {
 	topic, ok, err := notify.LoadTopic(l.NotifyTopicFile())
 	switch {
 	case err != nil:
@@ -157,10 +177,13 @@ func notifyByHand(ctx context.Context, l layout.Layout, message string, out ui.P
 		out.Warn("Phone notifications are off → ds notify setup")
 		return nil
 	}
-	cwd, _ := os.Getwd()
+	if title == "" {
+		cwd, _ := os.Getwd()
+		title = notify.Project("", cwd)
+	}
 	sctx, cancel := context.WithTimeout(ctx, pushTimeout)
 	defer cancel()
-	msg := notify.Message{Title: notify.Project("", cwd), Body: message}
+	msg := notify.Message{Title: title, Body: message}
 	if err := (notify.Client{Server: ntfyServer()}).Send(sctx, topic, msg); err != nil {
 		out.Warn("%v", err)
 	}

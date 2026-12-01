@@ -257,6 +257,10 @@ clipboard image to `~/.devbox/inbox/` with scp and copy its full path. `ds
 inbox` lists them; the daily update check and `ds inbox` delete those older
 than 7 days.
 
+`ds notify --title <title> <message>` sends a push by hand with that title;
+without `--title` the title is the name of the folder it is sent from. caves
+sends its pushes this way, titled `caves`.
+
 ## Troubleshooting
 
 | Symptom | Where to look |
