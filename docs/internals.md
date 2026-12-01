@@ -273,6 +273,23 @@ install starts it.
   and names each by `caves.title` and `caves.owner` (falling back to the
   container name). The labels are free text, so escape sequences, control
   characters and newlines are removed before they're shown.
+- On the tailnet: unless `DEVBOX_CAVES_TAILSCALE=off`, `devbox-caves serve`
+  waits up to 30 seconds for Tailscale to be up (the user's services can
+  start first at boot; not when it waits for a login) and passes
+  `--tailscale`, so caves also listens on the machine's tailnet address,
+  port 7421, and takes each person there to be their Tailscale login
+  (`tailscale whois`); tagged devices and unknown addresses are refused. It
+  also passes `--tailscale-owner $USER` when the installed caves takes it:
+  the other devices of the machine's own Tailscale login are the developer,
+  an operator; a connection from the machine's own address is not. It
+  writes the link, `http://<short tailnet name>:7421/` (`DEVBOX_CAVES_PORT`
+  sets the port, here and on the tailnet), to
+  `~/.devbox/state/caves-tailnet` (removed when caves starts without
+  Tailscale), which the devbox page and `ds` show. `devbox-caves tailnet`
+  (a `ds doctor` check) asks for the page there by that name.
+- `ds notify --click <link>` gives a push the link tapping it opens (ntfy's
+  `Click` header; http and https only). caves passes its web app's link on
+  the tailnet, on the cave the push is about.
 - `devbox-caves serve` also exports the model keys from `ds setup caves`
   (`~/.devbox/secrets/caves.env`; see [First login](#first-login-ds-setup)),
   and `devbox-caves aws-flags` prints the AWS flags it would pass, nothing

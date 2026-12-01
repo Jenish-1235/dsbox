@@ -241,9 +241,18 @@ working when the laptop closes.
   the terminal; run it again to update. `DEVBOX_CAVES_REF` in
   `~/.devbox/config.env` picks a branch or tag (default `main`). One install
   runs at a time.
-- It listens on the devbox only. From the laptop, either `ssh devbox` and run
-  `caves`, or `ssh -L 7421:127.0.0.1:7421 devbox` and open
+- Its web app is on your tailnet at `http://devbox:7421`, linked at the top of
+  `http://devbox` and under your projects in `ds`: open it on the laptop or
+  the phone. There you are your Tailscale login, with no name to type, and
+  your own devices (the laptop and phone signed in to the devbox's Tailscale
+  account) are you, the devbox's user. Someone else your tailnet lets reach
+  the devbox comes in as their own login and can't run your projects;
+  tagged devices are refused. `DEVBOX_CAVES_TAILSCALE=off` in
+  `~/.devbox/config.env` keeps it on the devbox only; then either `ssh devbox`
+  and run `caves`, or `ssh -L 7421:127.0.0.1:7421 devbox` and open
   `http://localhost:7421`.
+- Phone pushes from caves (a card waiting, someone at the door, an agent
+  done) open that cave in the web app when tapped.
 - Agents can work on your projects in `~/projects`. Their code runs in a
   container with a quarter of the machine's memory, and ADLC's rules and skills
   are there read-only. With agent cloud access (`agent_cloud`), each agent also
@@ -252,8 +261,8 @@ working when the laptop closes.
 - Whoever you are in caves can start and stop the machine's projects from it if
   that name is your login, or is listed in `DEVBOX_CAVES_OPERATORS`
   (comma-separated) in `~/.devbox/config.env`.
-- `ds doctor` checks that it runs, that caves and its sandbox image were
-  built together, and that a sandbox reaches neither the machine's AWS
+- `ds doctor` checks that it runs, that it answers on the tailnet, that caves
+  and its sandbox image were built together, and that a sandbox reaches neither the machine's AWS
   credentials, the tailnet nor the machine's own services, on a devbox with
   caves among its features. `devbox-caves sandbox-network` runs that last
   check alone and lists what a sandbox reaches. A firewall on caves' network

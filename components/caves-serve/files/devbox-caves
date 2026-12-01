@@ -15,7 +15,13 @@
 #       installed already.
 #   devbox-caves serve
 #       Run caves serve with this machine's settings (the caves-serve service),
-#       and the model keys from ds setup caves in its environment.
+#       and the model keys from ds setup caves in its environment. When
+#       Tailscale is up, caves also listens on this machine's tailnet
+#       address, where each person is their Tailscale login and your own
+#       laptop and phone are you.
+#   devbox-caves tailnet
+#       caves' link on the tailnet and whether it answers there, or why it
+#       isn't there.
 #   devbox-caves aws-flags
 #       The AWS flags serve passes, one per line: nothing when the agent roles
 #       can't be assumed from this machine (ds setup agent-cloud reports it).
@@ -33,6 +39,10 @@
 #   DEVBOX_CAVES_REF        the branch or tag to build (default main)
 #   DEVBOX_CAVES_OPERATORS  names that may run this machine's projects from caves,
 #                           besides your login, comma-separated
+#   DEVBOX_CAVES_TAILSCALE  on (default): caves is on the tailnet too, at
+#                           http://<this machine>:<port>/; off: on this machine only
+#   DEVBOX_CAVES_PORT       the port caves listens on, here and on the tailnet
+#                           (default 7421)
 set -euo pipefail
 
 checkout=$HOME/.devbox/caves
@@ -44,6 +54,8 @@ install_lock=$HOME/.devbox/state/caves-install.lock
 image=caves-sandbox:dev
 service=caves-serve.service
 installer=caves-install.service
+# Where caves is on the tailnet, while it is: its link, for the devbox page and ds.
+tailnet_link=$HOME/.devbox/state/caves-tailnet
 
 die() { printf 'devbox-caves: %s\n' "$*" >&2; exit 1; }
 
@@ -255,7 +267,8 @@ aws_flags() {
 serve() {
   load_settings
   load_secrets
-  local args=(serve --repos "${DEVBOX_PROJECTS_DIR:-$HOME/projects}" --sandbox-memory "$(sandbox_memory)" --operator "$USER")
+  local args=(serve --listen "127.0.0.1:$(caves_port)" --repos "${DEVBOX_PROJECTS_DIR:-$HOME/projects}"
+    --sandbox-memory "$(sandbox_memory)" --operator "$USER")
   local names name
   IFS=, read -ra names <<<"${DEVBOX_CAVES_OPERATORS:-}"
   for name in "${names[@]}"; do
@@ -267,7 +280,88 @@ serve() {
   local aws
   mapfile -t aws < <(aws_flags)
   args+=("${aws[@]}")
+  local tailnet
+  mapfile -t tailnet < <(tailnet_flags)
+  args+=("${tailnet[@]}")
   exec "$bin" "${args[@]}"
+}
+
+caves_port() { printf '%s\n' "${DEVBOX_CAVES_PORT:-7421}"; }
+
+# Whether Tailscale is up. At boot the user's services can start before it
+# is, so this waits for it a while, unless it waits for a login.
+tailscale_up() {
+  local i state
+  command -v tailscale >/dev/null || return 1
+  for ((i = 0; i < 30; i++)); do
+    state=$(tailscale status --json 2>/dev/null | jq -r '.BackendState // ""') || state=""
+    case $state in
+      Running) return 0 ;;
+      NeedsLogin | NeedsMachineAuth | Stopped) return 1 ;;
+    esac
+    sleep 1
+  done
+  return 1
+}
+
+# This machine's short name on the tailnet (devbox), as phones reach it.
+tailnet_name() {
+  tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // "" | split(".")[0]'
+}
+
+# caves serve's tailnet flags, one per line, and its link there written to
+# $tailnet_link; nothing, and no link, when it is turned off or Tailscale
+# isn't up. --tailscale-owner makes this login's other devices (your laptop
+# and phone) you, where the caves installed knows it.
+tailnet_flags() {
+  local name
+  rm -f "$tailnet_link"
+  [[ ${DEVBOX_CAVES_TAILSCALE:-on} != off ]] || return 0
+  tailscale_up || { echo "devbox-caves: Tailscale isn't up; caves is on this machine only" >&2; return 0; }
+  name=$(tailnet_name)
+  printf '%s\n' --tailscale
+  if "$bin" serve --help 2>/dev/null | grep -q -- --tailscale-owner; then
+    printf '%s\n' --tailscale-owner "$USER"
+  fi
+  if [[ -n $name ]]; then
+    mkdir -p "$(dirname "$tailnet_link")"
+    printf 'http://%s:%s/\n' "$name" "$(caves_port)" >"$tailnet_link"
+  fi
+}
+
+# Where caves is on the tailnet, and whether it answers there: a line, and a
+# failure when it should be there and isn't.
+tailnet() {
+  load_settings
+  if [[ ${DEVBOX_CAVES_TAILSCALE:-on} == off ]]; then
+    echo "off (DEVBOX_CAVES_TAILSCALE=off): caves is on this machine only"
+    return 0
+  fi
+  [[ -x $bin ]] || { echo "not yet: caves isn't installed"; return 1; }
+  if [[ ! -r $tailnet_link ]]; then
+    if ! command -v tailscale >/dev/null || ! tailscale ip -4 >/dev/null 2>&1; then
+      echo "not on the tailnet: Tailscale isn't up on this machine"
+    else
+      echo "not on the tailnet: Tailscale wasn't up when caves started (systemctl --user restart caves-serve)"
+    fi
+    return 1
+  fi
+  local link name address port code
+  link=$(head -n 1 "$tailnet_link")
+  name=$(tailnet_name)
+  address=$(tailscale ip -4 2>/dev/null | head -n 1)
+  port=$(caves_port)
+  # The page, asked for by the machine's name at its tailnet address.
+  code=$(curl -s -m 3 -o /dev/null -w '%{http_code}' -H "Host: $name:$port" "http://$address:$port/" 2>/dev/null) || code=000
+  if [[ $code != 200 ]]; then
+    echo "$link doesn't answer (HTTP $code): journalctl --user -u caves-serve -n 20"
+    return 1
+  fi
+  if "$bin" serve --help 2>/dev/null | grep -q -- --tailscale-owner; then
+    echo "$link: each person is their Tailscale login; your own laptop and phone are you"
+  else
+    echo "$link: each person is their Tailscale login"
+  fi
 }
 
 # A status that isn't good: the line on stdout as well, where ds doctor
@@ -347,8 +441,9 @@ case ${1:-} in
   install) shift; install_caves "$@" ;;
   auto-install) auto_install ;;
   serve) serve ;;
+  tailnet) tailnet ;;
   aws-flags) load_settings; aws_flags ;;
   status) status ;;
   sandbox-network) shift; sandbox_network "$@" ;;
-  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] [--background] | auto-install | serve | aws-flags | status | sandbox-network [<docker network>]" ;;
+  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] [--background] | auto-install | serve | tailnet | aws-flags | status | sandbox-network [<docker network>]" ;;
 esac

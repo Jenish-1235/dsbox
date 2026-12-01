@@ -99,3 +99,12 @@
   `~/.devbox/logs/caves-build.log`. `devbox-caves install` runs one at a
   time, clones with `git` when `gh` is signed out, and never prompts for a
   password.
+- caves on the tailnet: `devbox-caves serve` starts caves with `--tailscale`
+  (and `--tailscale-owner`, where caves takes it) once Tailscale is up, so
+  its web app is at `http://devbox:7421` from the laptop and the phone, where
+  each person is their Tailscale login and the devbox's own Tailscale
+  account is its developer. Linked at the top of `http://devbox` and under
+  the projects in `ds`; `ds doctor` checks it answers there.
+  `DEVBOX_CAVES_TAILSCALE=off` keeps it on the machine only.
+- `ds notify --click <link>`: tapping the push opens the link; caves' pushes
+  open the cave they are about.
