@@ -109,3 +109,13 @@ variable "agent_vpc_cidr" {
     error_message = "agent_vpc_cidr must be an IPv4 range from /16 to /24 that starts at its network address, such as 10.42.0.0/16."
   }
 }
+
+variable "features" {
+  description = "What ds setup offers on the devbox at first login: caves, adlc, pushes, gitlab, deploy-previews (which needs agent_cloud). Written by just new-devbox; agent cloud access itself is agent_cloud."
+  type        = list(string)
+  default     = ["caves", "adlc", "pushes"]
+  validation {
+    condition     = alltrue([for f in var.features : contains(["caves", "adlc", "pushes", "gitlab", "deploy-previews"], f)])
+    error_message = "features may hold caves, adlc, pushes, gitlab and deploy-previews (agent cloud access is agent_cloud = true)."
+  }
+}

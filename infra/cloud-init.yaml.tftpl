@@ -1,11 +1,19 @@
 #cloud-config
-# First-boot only: hostname + persistent data disk. Everything else is done by provision/.
+# First-boot only: hostname, the chosen features and the persistent data disk.
+# Everything else is done by provision/.
 hostname: ${hostname}
 fqdn: ${hostname}
 preserve_hostname: false
 timezone: ${timezone}
 
 write_files:
+  # What the operator chose with just new-devbox; ds setup reads it at the
+  # developer's first login. Written once: user_data changes never reach a
+  # running machine.
+  - path: /etc/devbox/features.env
+    permissions: "0644"
+    content: |
+      DEVBOX_FEATURES=${features}
   - path: /usr/local/sbin/devbox-mount-data
     permissions: "0755"
     content: |
