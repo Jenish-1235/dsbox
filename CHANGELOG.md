@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Stopping or restarting caves (`caves-serve`) lets caves serve stop its
+  agents and remove their sandboxes first; what is left after 60 seconds is
+  killed.
 - `devbox-caves prune`, daily from the `caves-prune` timer: removes unused
   caves sandbox images, dangling images, the build cache and the sandboxes'
   cache volume beyond 10GB, and stale test folders in `/tmp`; `--dry-run`
