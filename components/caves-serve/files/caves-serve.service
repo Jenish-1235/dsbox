@@ -8,6 +8,12 @@ ExecStart=%h/.devbox/bin/devbox-caves serve
 Environment=PATH=%h/.devbox/bin:%h/.local/bin:%h/.cargo/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
 Restart=on-failure
 RestartSec=5
+# Stopping it (a restart, ds update, a reboot) sends SIGTERM to caves serve
+# alone, which stops its agents and removes their sandboxes itself, waiting
+# up to about 10 seconds for each. Only what is still running after
+# TimeoutStopSec (an agent's processes, a docker exec) is killed.
+KillMode=mixed
+TimeoutStopSec=60
 
 [Install]
 WantedBy=default.target
