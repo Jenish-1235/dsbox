@@ -16,6 +16,10 @@ files:
     dest: ~/.config/systemd/user/caves-serve.service
   - src: files/caves-install.service
     dest: ~/.config/systemd/user/caves-install.service
+  - src: files/caves-prune.service
+    dest: ~/.config/systemd/user/caves-prune.service
+  - src: files/caves-prune.timer
+    dest: ~/.config/systemd/user/caves-prune.timer
 # Building caves takes minutes, longer than a hook may run: the caves-install
 # service does it in the background: devbox-caves auto-install starts it on a
 # devbox with caves among its features, while caves isn't installed. Until
@@ -24,6 +28,8 @@ files:
 after_apply:
   - systemctl --user daemon-reload
   - systemctl --user enable caves-serve.service
+  # Daily: devbox-caves prune removes what caves and its checks leave behind.
+  - systemctl --user enable --now caves-prune.timer
   - systemctl --user restart caves-serve.service
   - ~/.devbox/bin/devbox-caves auto-install
 checks:
@@ -42,3 +48,6 @@ checks:
   - name: sandbox network
     run: ~/.devbox/bin/devbox-caves sandbox-network
     fix: sudo ~/.devbox/src/provision/provision.sh --only sandboxnet firewalls caves0, the bridge caves runs sandboxes on; then devbox-caves sandbox-network checks again
+  - name: caves pruned daily
+    run: systemctl --user is-active --quiet caves-prune.timer
+    fix: systemctl --user enable --now caves-prune.timer; devbox-caves prune --dry-run shows what it would remove

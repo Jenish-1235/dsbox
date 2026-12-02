@@ -34,6 +34,14 @@
 #       caves has made it, else bridge), reaches the instance's credentials,
 #       the tailnet or this machine's services: what it reaches, and a
 #       failure, if it does.
+#   devbox-caves prune [--dry-run]
+#       Remove what caves and its checks leave behind (the caves-prune timer
+#       runs it daily): caves-sandbox images that no container and no caves
+#       serve uses, tagged over a day ago; dangling images; Docker's build
+#       cache beyond its cap; the sandboxes' cache volume beyond its cap,
+#       while no container has it; and your folders in /tmp named .tmp* or
+#       caves-*, unchanged for a day, that no process or container uses. A
+#       line for each; --dry-run says what it would remove, removing nothing.
 #
 # Settings, in ~/.devbox/config.env or the environment:
 #   DEVBOX_CAVES_REPO       where caves comes from (default https://github.com/Sauhard74/caves)
@@ -44,6 +52,10 @@
 #                           http://<this machine>:<port>/; off: on this machine only
 #   DEVBOX_CAVES_PORT       the port caves listens on, here and on the tailnet
 #                           (default 7421)
+#   DEVBOX_CAVES_BUILD_CACHE_MAX  prune trims Docker's build cache to this
+#                           (default 10GB)
+#   DEVBOX_CAVES_CACHE_MAX  prune removes the sandboxes' cache volume once it
+#                           is bigger than this (default 10GB)
 set -euo pipefail
 
 checkout=$HOME/.devbox/caves
@@ -53,6 +65,9 @@ secrets=$HOME/.devbox/secrets/caves.env
 build_log=$HOME/.devbox/logs/caves-build.log
 install_lock=$HOME/.devbox/state/caves-install.lock
 image=caves-sandbox:dev
+# The volume every sandbox keeps its package caches in: caves' default, as
+# serve passes no --sandbox-cache.
+cache_volume=caves-cache
 service=caves-serve.service
 installer=caves-install.service
 # Where caves is on the tailnet, while it is: its link, for the devbox page and ds.
@@ -452,6 +467,167 @@ PROBE
   echo "a sandbox on $network reaches neither instance credentials, the tailnet nor this machine (${out##*$'\n'})"
 }
 
+# A size as docker prints it (20.98GB, 599.6MB, 0B: decimal units) or as a
+# setting gives it, in bytes; a plain number is bytes. Fails on anything else.
+to_bytes() {
+  awk -v s="$1" 'BEGIN {
+    m["B"] = 1; m["KB"] = 1e3; m["MB"] = 1e6; m["GB"] = 1e9; m["TB"] = 1e12
+    if (s !~ /^[0-9]+(\.[0-9]+)?[A-Za-z]*$/) exit 1
+    u = toupper(s); sub(/^[0-9.]+/, "", u); if (u == "") u = "B"
+    if (!(u in m)) exit 1
+    printf "%.0f\n", (s + 0) * m[u]
+  }'
+}
+
+# The sandbox images in use by a caves serve: the one devbox-caves serve
+# runs (caves' default, as it passes no --sandbox-image), and that of
+# --sandbox-image in any caves serve of yours that is running, one per line.
+serve_images() {
+  local proc arg next
+  printf '%s\n' "$image"
+  for proc in /proc/[0-9]*; do
+    [[ -O $proc ]] || continue
+    next=0
+    while IFS= read -r -d '' arg; do
+      if ((next)); then printf '%s\n' "$arg"; fi
+      next=0
+      if [[ $arg == --sandbox-image ]]; then next=1; fi
+    done 2>/dev/null <"$proc/cmdline" || true
+  done
+}
+
+# The top folders of /tmp something uses, one per line: the working folder
+# or an open file of one of your processes, or a folder a container mounts.
+tmp_in_use() {
+  local proc
+  {
+    for proc in /proc/[0-9]*; do
+      [[ -O $proc ]] || continue
+      readlink "$proc/cwd" "$proc"/fd/* 2>/dev/null || true
+    done
+    if docker info >/dev/null 2>&1; then
+      docker ps -aq | xargs -r docker inspect -f '{{range .Mounts}}{{println .Source}}{{end}}' 2>/dev/null || true
+    fi
+  } | awk -F/ '$1 == "" && $2 == "tmp" && $3 != "" { print "/tmp/" $3 }' | sort -u
+}
+
+# prune's tally: one line per thing removed, or that would be with --dry-run.
+prune_dry=0
+pruned=0
+gone() {
+  if ((prune_dry)); then printf 'would remove %s\n' "$*"; else printf 'removed %s\n' "$*"; fi
+  pruned=$((pruned + 1))
+}
+
+# What caves and its checks leave behind; see the top of this file. Its
+# lines go to the journal when the caves-prune timer runs it.
+prune() {
+  case ${1:-} in
+    "") ;;
+    --dry-run) prune_dry=1 ;;
+    *) die "unknown option $1 (devbox-caves prune [--dry-run])" ;;
+  esac
+  load_settings
+  if docker info >/dev/null 2>&1; then
+    prune_docker
+  else
+    echo "Docker isn't running: no images, build cache or volume pruned"
+  fi
+  prune_tmp
+  if ((prune_dry)); then
+    printf '%s to remove (--dry-run: nothing removed)\n' "$pruned"
+  else
+    printf '%s removed\n' "$pruned"
+  fi
+}
+
+# Images, the build cache and the cache volume. Nothing is forced, so docker
+# itself refuses an image or a volume a container uses, too.
+prune_docker() {
+  local day_ago used ref id tagged size cap max links=""
+  day_ago=$(($(date +%s) - 86400))
+  # The images of every container, running or not, and of caves serve.
+  used=$({
+    docker ps -aq | xargs -r docker inspect -f '{{.Image}}'
+    serve_images | sort -u | xargs -r docker image inspect -f '{{.Id}}' 2>/dev/null
+  } || true)
+  # An install builds caves-sandbox:dev: leave images and the build cache
+  # for the next prune while one runs. Only a look: the lock isn't kept, so
+  # an install is never refused because a prune runs.
+  local installing=0
+  mkdir -p "$(dirname "$install_lock")"
+  exec 8>"$install_lock"
+  flock -n 8 || installing=1
+  exec 8>&-
+  if ((installing)); then
+    echo "An install of caves is running: images and build cache left for the next prune"
+  else
+    # Each caves-sandbox tag, its image and when it was tagged (or built).
+    while read -r ref id tagged; do
+      if [[ -z $id ]] || grep -qxF "$id" <<<"$used"; then continue; fi
+      # Tagged in the last day, or when unknown: maybe for a check about to
+      # use it.
+      tagged=$(date -d "$tagged" +%s 2>/dev/null) || continue
+      if ((tagged > day_ago)); then continue; fi
+      size=$(docker image ls --format '{{.Size}}' "$ref" 2>/dev/null | head -n 1)
+      if ((prune_dry)) || docker image rm "$ref" >/dev/null; then
+        gone "image $ref (${size:-?})"
+      fi
+    done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' --filter 'reference=caves-sandbox:*' |
+      xargs -r docker image inspect | jq -r '.[] | .Id as $id | .Created as $built
+        | (.Metadata.LastTagTime // "" | if . == "" or startswith("0001-") then $built else . end) as $tagged
+        | .RepoTags[] | select(startswith("caves-sandbox:")) | "\(.) \($id) \($tagged)"')
+    while read -r id size; do
+      if [[ -z $id ]]; then continue; fi
+      if ((prune_dry)) || docker image rm "$id" >/dev/null; then
+        gone "dangling image $id ($size)"
+      fi
+    done < <(docker image ls --filter dangling=true --format '{{.ID}} {{.Size}}')
+    max=${DEVBOX_CAVES_BUILD_CACHE_MAX:-10GB}
+    cap=$(to_bytes "$max") || die "DEVBOX_CAVES_BUILD_CACHE_MAX=$max is not a size like 10GB"
+    size=$(docker system df --format '{{.Type}}|{{.Size}}' | sed -n 's/^Build Cache|//p')
+    if (($(to_bytes "${size:-0}" || echo 0) > cap)); then
+      # --keep-storage before Docker 28.
+      local flag=--max-used-space
+      docker builder prune --help 2>/dev/null | grep -q -- --max-used-space || flag=--keep-storage
+      if ((prune_dry)) || docker builder prune --force --all "$flag" "$cap" >/dev/null; then
+        gone "build cache beyond $max (it holds $size)"
+      fi
+    fi
+  fi
+  # The sandboxes' shared cache volume, once it has grown too big and while
+  # no container, running or stopped, has it. The next sandbox makes it
+  # again, empty.
+  max=${DEVBOX_CAVES_CACHE_MAX:-10GB}
+  cap=$(to_bytes "$max") || die "DEVBOX_CAVES_CACHE_MAX=$max is not a size like 10GB"
+  size=""
+  read -r size links < <(docker system df -v --format '{{json .Volumes}}' |
+    jq -r --arg v "$cache_volume" '.[] | select(.Name == $v) | "\(.Size) \(.Links)"') || true
+  if (($(to_bytes "${size:-0}" || echo 0) > cap)) && [[ $links == 0 ]] &&
+    [[ -z $(docker ps -aq --filter "volume=$cache_volume") ]]; then
+    if ((prune_dry)) || docker volume rm "$cache_volume" >/dev/null; then
+      gone "volume $cache_volume ($size, over $max)"
+    fi
+  fi
+}
+
+# Your folders in /tmp that tests and checks leave behind (.tmp*, as Rust's
+# tempfile names them; caves-*, from caves' scripts), unchanged for a day
+# and used by no process or container.
+prune_tmp() {
+  local busy dir
+  busy=$(tmp_in_use)
+  while IFS= read -r -d '' dir; do
+    if grep -qxF "$dir" <<<"$busy"; then continue; fi
+    if ((prune_dry)) || rm -rf --one-file-system -- "$dir"; then
+      gone "$dir"
+    else
+      echo "couldn't remove all of $dir"
+    fi
+  done < <(find /tmp -mindepth 1 -maxdepth 1 -type d -user "$(id -u)" -mmin +1440 \
+    \( -name '.tmp*' -o -name 'caves-*' \) -print0)
+}
+
 case ${1:-} in
   install) shift; install_caves "$@" ;;
   auto-install) auto_install ;;
@@ -460,5 +636,6 @@ case ${1:-} in
   aws-flags) load_settings; aws_flags ;;
   status) status ;;
   sandbox-network) shift; sandbox_network "$@" ;;
-  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] [--background] | auto-install | serve | tailnet | aws-flags | status | sandbox-network [<docker network>]" ;;
+  prune) shift; prune "$@" ;;
+  *) die "usage: devbox-caves install [--from <checkout>] [--no-restart] [--background] | auto-install | serve | tailnet | aws-flags | status | sandbox-network [<docker network>] | prune [--dry-run]" ;;
 esac

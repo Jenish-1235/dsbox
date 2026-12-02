@@ -1,0 +1,18 @@
+# Managed by devbox (ds update). Started by caves-prune.timer.
+# Removes what caves and its checks leave behind: unused caves-sandbox images,
+# dangling images, the build cache and the sandboxes' cache volume beyond
+# their caps, and stale test folders in /tmp (devbox-caves prune; --dry-run
+# shows what it would remove). Never a running container or a volume in use.
+# Logs: journalctl --user -u caves-prune
+[Unit]
+Description=caves: remove the images, caches and temporary folders caves and its checks leave behind
+# Nothing of caves' to remove until it is installed.
+ConditionPathExists=%h/.devbox/bin/caves
+
+[Service]
+Type=oneshot
+ExecStart=%h/.devbox/bin/devbox-caves prune
+Environment=PATH=%h/.devbox/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

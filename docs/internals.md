@@ -312,6 +312,25 @@ install starts it.
   address. Its line names the network. It fails when anything answers, and
   says "not checked" without Docker or the image; it never pulls. What keeps
   a sandbox from each is in [Sandbox network](#sandbox-network).
+- `devbox-caves prune`, run daily by the `caves-prune` timer (where caves is
+  installed; `ds doctor` checks the timer is on), removes what caves and its
+  checks leave behind, a line for each in
+  `journalctl --user -u caves-prune`; `--dry-run` lists it and removes
+  nothing:
+  - `caves-sandbox:*` tags tagged over a day ago whose image no container
+    (running or stopped) uses, never `caves-sandbox:dev` nor the
+    `--sandbox-image` of a running `caves serve`;
+  - dangling images, and Docker's build cache beyond
+    `DEVBOX_CAVES_BUILD_CACHE_MAX` (default 10GB, `docker builder prune
+    --max-used-space`); while an install runs (its lock is held), neither
+    images nor the build cache;
+  - the `caves-cache` volume when it is over `DEVBOX_CAVES_CACHE_MAX` (default
+    10GB) and no container has it; the next sandbox makes it again, empty;
+  - the developer's own folders in `/tmp` named `.tmp*` or `caves-*` and
+    unchanged for a day, unless one of their processes has its working
+    folder or an open file there, or a container mounts it.
+
+  Nothing is forced: Docker refuses an image or volume a container uses.
 
 ## Sandbox network
 
