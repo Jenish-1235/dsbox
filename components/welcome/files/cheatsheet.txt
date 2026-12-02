@@ -42,6 +42,7 @@ Inside a project
 caves (agents in a shared room)
   devbox-caves install        build caves and start it; run again to update (a new devbox installs it by itself)
   devbox-caves sandbox-network  what a sandbox can reach of AWS credentials, the tailnet and this machine
+  devbox-caves prune --dry-run  what the daily prune would remove: unused sandbox images, caches, old /tmp test folders
   ds setup caves              install it in the background if needed, and type a model key (kept in ~/.devbox/secrets, 0600)
   journalctl --user -u caves-install -f   follow that install (ds status says while it runs)
   caves                       the terminal app; or ssh -L 7421:127.0.0.1:7421 devbox, then http://localhost:7421

@@ -31,3 +31,4 @@ devbox-caves install runs caves: cloud agents in a shared room, each in its own 
 ds route add <name> 5173 gives any server or container a https://<name>.devbox link (host:port for a container); ds route ls lists them
 ds d groups caves agents' containers by cave, each named by the agent's title and owner: enter for its logs, s for a shell
 ds setup signs you in and sets up what this devbox has (caves and its model key, phone pushes); ds setup <step> does one
+caves cleans up after itself daily: devbox-caves prune --dry-run shows the old sandbox images, caches and /tmp test folders it would remove

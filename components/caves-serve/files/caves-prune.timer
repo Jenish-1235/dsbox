@@ -1,0 +1,14 @@
+# Managed by devbox (ds update). Runs caves-prune.service daily.
+# Needs lingering (provision.sh --only linger) to run while the developer is logged out.
+[Unit]
+Description=Remove what caves leaves behind, daily
+
+[Timer]
+# Daily at a random time in the first hours of the day; Persistent catches up
+# on a run missed while the machine was off.
+OnCalendar=daily
+RandomizedDelaySec=3h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

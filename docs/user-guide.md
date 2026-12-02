@@ -270,6 +270,12 @@ working when the laptop closes.
   needs `sudo ~/.devbox/src/provision/provision.sh --only sandboxnet` once.
 - `ds d` shows the agents' containers grouped by cave, with each agent's
   title and owner.
+- Once a day, `devbox-caves prune` removes what caves and its checks leave
+  behind: sandbox images nothing uses, Docker's build cache beyond 10GB, the
+  sandboxes' shared cache beyond 10GB, and your test folders in `/tmp` that
+  haven't changed for a day. It never touches a running container or anything
+  in use. `devbox-caves prune --dry-run` shows what it would remove;
+  `journalctl --user -u caves-prune` what it did.
 
 ## Terminal
 

@@ -49,7 +49,8 @@ fakes() {
 # A stand-in for systemctl --user. caves-* units run from their unit files
 # (Type, ExecStart, Environment=PATH, ConditionPathExists, %h); every call
 # is written to $HOME/sd/calls. State is in $HOME/sd: <unit>.pid while it
-# runs, <unit>.rc once a oneshot ended, <unit>.log as its journal.
+# runs, <unit>.rc once a oneshot ended, <unit>.log as its journal. A timer
+# runs nothing here: it is active once started.
 set -u
 sd=$HOME/sd
 echo "systemctl $*" >>"$sd/calls"
@@ -66,12 +67,17 @@ file=$HOME/.config/systemd/user/$unit
 key() { sed -n "s/^$1=//p" "$file" | tail -n 1 | sed "s|%h|$HOME|g"; }
 running() { [[ -e $sd/$unit.pid ]] && kill -0 "$(cat "$sd/$unit.pid")" 2>/dev/null; }
 state() {
+  if [[ $unit == *.timer ]]; then
+    if [[ -e $sd/$unit.active ]]; then echo active; else echo inactive; fi
+    return
+  fi
   if running; then
     if [[ $(key Type) == oneshot ]]; then echo activating; else echo active; fi
   elif [[ -e $sd/$unit.rc && $(cat "$sd/$unit.rc") != 0 ]]; then echo failed
   else echo inactive; fi
 }
 start() {
+  if [[ $unit == *.timer ]]; then touch "$sd/$unit.active"; return 0; fi
   [[ $unit == caves-* ]] || return 0 # only caves' units run here
   if running; then
     [[ $verb == restart ]] || return 0
