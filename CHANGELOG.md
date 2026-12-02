@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `devbox-caves prune`, daily from the `caves-prune` timer: removes unused
+  caves sandbox images, dangling images, the build cache and the sandboxes'
+  cache volume beyond 10GB, and stale test folders in `/tmp`; `--dry-run`
+  lists what it would remove.
 - `devbox-caves install` also builds caves' React web app (`make web`, which
   needs Node on PATH) when the caves being installed has one.
 - First public release of dsbox, under the MIT licence.
