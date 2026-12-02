@@ -270,7 +270,7 @@ install starts it.
   own short-lived credentials.
 - Stopping `caves-serve` (a restart, a reboot) sends SIGTERM to caves serve
   alone (`KillMode=mixed`): it stops its agents and removes their sandboxes
-  itself, waiting up to about 10 seconds for each. Whatever is left after
+  itself, within 40 seconds. Whatever is left after
   `TimeoutStopSec=60` (an agent's processes, a `docker exec`) is killed.
 - `ds d` groups containers labelled `caves.agent` by `caves.cave` (the cave's
   title; `caves` alone without it) between the compose projects and Other,
