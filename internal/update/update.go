@@ -69,7 +69,8 @@ func binaryRevision(path string) string {
 }
 
 // Update fetches, moves to ref (a branch, tag or commit; empty means the
-// channel default), rebuilds ds if the version changed, and applies components.
+// channel default), rebuilds ds if the version changed, fast-forwards ADLC,
+// and applies components.
 func (u Updater) Update(ctx context.Context, ref string) error {
 	src := u.Layout.Src()
 	if err := u.checkClean(ctx); err != nil {
@@ -118,6 +119,7 @@ func (u Updater) Update(ctx context.Context, ref string) error {
 		u.Out.OK("Updated %s → %s", short(from), short(target))
 	}
 	u.refreshStatus(ctx, true)
+	u.ADLC(ctx)
 	return u.Reapply(ctx)
 }
 

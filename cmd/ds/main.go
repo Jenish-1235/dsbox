@@ -87,7 +87,7 @@ Machine:
   ds status                 version, updates and health in one line each (and caves'
                             install while it runs in the background)
   ds doctor [--fix]         check everything and explain how to fix problems
-  ds update [ref]           get the latest devbox and apply it
+  ds update [ref]           get the latest devbox and ADLC, and apply them
   ds rollback               undo the last update
   ds diff                   how your files differ from the managed versions
   ds config                 the machine settings (/etc/devbox/devbox.env)

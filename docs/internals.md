@@ -19,7 +19,12 @@ and runs `ds apply`, which installs every component. It is safe to rerun.
    `v*` tag);
 3. rebuilds `ds` when the version changed, keeping the previous binary as
    `~/.devbox/state/*.prev`;
-4. applies every component.
+4. fast-forwards the ADLC clone (`~/.devbox/adlc`) to its branch on origin.
+   Only a fast-forward, never prompting for a password: with commits of the
+   developer's own, a detached HEAD, uncommitted changes the update would
+   overwrite, or an origin it can't reach, it leaves the clone as it is and
+   says why, and the update goes on;
+5. applies every component.
 
 If the build or install fails, the source goes back to the commit the
 installed binary was built from, so source and binary never disagree.

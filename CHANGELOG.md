@@ -9,6 +9,9 @@
   caves sandbox images, dangling images, the build cache and the sandboxes'
   cache volume beyond 10GB, and stale test folders in `/tmp`; `--dry-run`
   lists what it would remove.
+- `ds update` also fast-forwards ADLC (`~/.devbox/adlc`), which only
+  provisioning updated before; it keeps local commits and changes, and says
+  when it can't.
 - `devbox-caves install` also builds caves' React web app (`make web`, which
   needs Node on PATH) when the caves being installed has one.
 - First public release of dsbox, under the MIT licence.
