@@ -304,7 +304,7 @@ come from mise; a project can pin its own in `mise.toml`.
 | Command | |
 |---|---|
 | `ds doctor` | checks everything (tools, files, disk, swap, Docker, Tailscale, logins, background jobs) and says how to fix each problem; `--fix` reapplies the devbox files |
-| `ds update` | installs the latest devbox improvements. New terminals show a notice when one is ready |
+| `ds update` | installs the latest devbox improvements and ADLC's latest rules, skills and templates (your own changes in `~/.devbox/adlc` are kept). New terminals show a notice when one is ready |
 | `ds rollback` | undoes the last update |
 | `ds status` | version, updates and health in a few lines |
 | `ds config` | the machine settings |
