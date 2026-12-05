@@ -97,7 +97,7 @@ start() {
   # Its own session, like a service: it outlives the command that started it.
   setsid env -i HOME="$HOME" USER="$USER" PATH="$path" DEVBOX_ETC="${DEVBOX_ETC:-}" \
     bash -c 'eval "$1" >>"$2.log" 2>&1; rc=$?; echo $rc >"$2.rc"; date "+%a %Y-%m-%d %H:%M:%S %Z" >"$2.ended"; exit $rc' \
-    _ "$(key ExecStart)" "$sd/$unit" </dev/null &
+    _ "$(key ExecStart)" "$sd/$unit" </dev/null >/dev/null 2>&1 &
   echo $! >"$sd/$unit.pid"
 }
 case $verb in
