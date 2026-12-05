@@ -97,7 +97,7 @@ start() {
   # Its own session, like a service: it outlives the command that started it.
   setsid env -i HOME="$HOME" USER="$USER" PATH="$path" DEVBOX_ETC="${DEVBOX_ETC:-}" \
     bash -c 'eval "$1" >>"$2.log" 2>&1; rc=$?; echo $rc >"$2.rc"; date "+%a %Y-%m-%d %H:%M:%S %Z" >"$2.ended"; exit $rc' \
-    _ "$(key ExecStart)" "$sd/$unit" </dev/null &
+    _ "$(key ExecStart)" "$sd/$unit" </dev/null >/dev/null 2>&1 &
   echo $! >"$sd/$unit.pid"
 }
 case $verb in
@@ -150,10 +150,12 @@ chmod +x target/release/caves
 EOF
   cat >"$bin/docker" <<'EOF'
 #!/bin/bash
-# Fake docker: the sandbox image has one ID; nothing else answers.
+# Fake docker: the sandbox image has one ID; tagging and untagging it work
+# and change nothing; nothing else answers.
 echo "fake docker $*" >>"$HOME/sd/calls"
 case "$*" in
   "image inspect -f {{.Id}} caves-sandbox:dev") echo "sha256:fake0000caves0sandbox0image" ;;
+  "tag caves-sandbox:building-"*" caves-sandbox:dev" | "image rm caves-sandbox:building-"*) ;;
   *) exit 1 ;;
 esac
 EOF
@@ -272,7 +274,7 @@ wait_until 120 "the background install to end" test -e "$H/sd/caves-install.serv
 step "journalctl --user -u caves-install   (the stand-in's journal)"
 indent <"$H/sd/caves-install.service.log"
 step "what the install ran"
-grep -E '^(fake (make|cargo|docker image)|gh repo|systemctl --user (is-enabled|restart) caves-serve)' "$H/sd/calls" | indent
+grep -E '^(fake (make|cargo|docker (image|tag))|gh repo|systemctl --user (is-enabled|restart) caves-serve)' "$H/sd/calls" | indent
 wait_until 10 "caves serve to start" grep -q "fake caves" "$H/sd/caves-serve.service.log"
 step "journalctl --user -u caves-serve"
 indent <"$H/sd/caves-serve.service.log"
@@ -339,3 +341,26 @@ step "devbox-caves auto-install"
 as "$N" devbox-caves auto-install 2>&1 | indent
 step "grep -c 'start.*caves-install' calls"
 grep -c 'start.*caves-install' "$N/sd/calls" | indent || true
+
+echo
+echo "=== 9. ds apply restarts caves only when what it runs from changed (a restart stops every agent)"
+: >"$H/sd/calls"
+step "devbox-caves apply   (nothing changed since caves started)"
+as "$H" devbox-caves apply 2>&1 | indent
+step "systemctl calls"
+indent <"$H/sd/calls"
+echo "  (no restart of caves-serve)"
+: >"$H/sd/calls"
+step "echo DEVBOX_CAVES_OPERATORS=ann >> ~/.devbox/config.env; devbox-caves apply"
+echo DEVBOX_CAVES_OPERATORS=ann >>"$H/.devbox/config.env"
+as "$H" devbox-caves apply 2>&1 | indent
+step "systemctl calls"
+indent <"$H/sd/calls"
+wait_until 10 "caves serve to start again with ann" grep -q -- "--operator ann" "$H/sd/caves-serve.service.log"
+step "journalctl --user -u caves-serve   (its last line)"
+tail -n 1 "$H/sd/caves-serve.service.log" | indent
+: >"$H/sd/calls"
+step "devbox-caves apply   (again: nothing changed since)"
+as "$H" devbox-caves apply 2>&1 | indent
+step "systemctl calls"
+indent <"$H/sd/calls"

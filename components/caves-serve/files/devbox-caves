@@ -13,6 +13,10 @@
 #       What ds apply runs: on a devbox with caves among its features, start
 #       the install in the background, unless caves is installed or being
 #       installed already.
+#   devbox-caves apply
+#       What ds apply runs: start the caves-serve service, or restart it
+#       when this script, the service or the settings it reads changed; a
+#       change to any other file of caves' leaves the agents running.
 #   devbox-caves serve
 #       Run caves serve with this machine's settings (the caves-serve service),
 #       and the model keys from ds setup caves in its environment. When
@@ -70,6 +74,8 @@ image=caves-sandbox:dev
 cache_volume=caves-cache
 service=caves-serve.service
 installer=caves-install.service
+# What the running caves serve was started from (serve_inputs).
+serving=$HOME/.devbox/state/caves-serve.inputs
 # Where caves is on the tailnet, while it is: its link, for the devbox page and ds.
 tailnet_link=$HOME/.devbox/state/caves-tailnet
 
@@ -149,19 +155,32 @@ build_and_install() {
     command -v node >/dev/null || die "caves' web app needs Node 20 or later on PATH (mise use -g node@lts)"
     web="make -s web"
   fi
-  if ! (cd "$from" && make -s sandbox-image && $web && cargo build --quiet --release -p uh-cli --bin caves) >"$build_log" 2>&1; then
+  # The image is built under a tag of its own: $image, which every new
+  # sandbox runs, moves to it only once the binary is built too.
+  local commit building
+  commit=$(git -C "$from" describe --always --dirty)
+  building="${image%%:*}:building-$commit"
+  if ! (cd "$from" && make -s sandbox-image SANDBOX_IMAGE="$building" && $web && cargo build --quiet --release -p uh-cli --bin caves) >"$build_log" 2>&1; then
+    docker image rm "$building" >/dev/null 2>&1 || true
     tail -n 30 "$build_log" >&2
     die "the build failed; the installed caves is unchanged (the whole output: $build_log)"
   fi
-  install -D -m 755 "$from/target/release/caves" "$bin"
+  # Each put in place in one step: the binary and the stamp beside, then
+  # renamed. A stop between two leaves a stamp that no longer matches,
+  # which devbox-caves status reports.
+  install -D -m 755 "$from/target/release/caves" "$bin.new"
+  mv -f "$bin.new" "$bin"
+  docker tag "$building" "$image"
+  docker image rm "$building" >/dev/null
   mkdir -p "$(dirname "$stamp")"
-  jq -n --arg commit "$(git -C "$from" describe --always --dirty)" \
+  jq -n --arg commit "$commit" \
     --arg from "$from" \
     --arg built "$(date -Iseconds)" \
     --arg binary "$(sha256sum "$bin" | cut -d' ' -f1)" \
     --arg image "$(docker image inspect -f '{{.Id}}' "$image")" \
-    '{commit: $commit, from: $from, built: $built, binary: $binary, image: $image}' >"$stamp"
-  printf 'Installed caves %s at %s\n' "$(jq -r .commit "$stamp")" "$bin"
+    '{commit: $commit, from: $from, built: $built, binary: $binary, image: $image}' >"$stamp.new"
+  mv -f "$stamp.new" "$stamp"
+  printf 'Installed caves %s at %s\n' "$commit" "$bin"
 }
 
 install_caves() {
@@ -313,7 +332,33 @@ serve() {
   local tailnet
   mapfile -t tailnet < <(tailnet_flags)
   args+=("${tailnet[@]}")
+  mkdir -p "$(dirname "$serving")"
+  serve_inputs >"$serving"
   exec "$bin" "${args[@]}"
+}
+
+# What caves serve is started from, as one hash: this script, its service,
+# and the settings and keys serve reads, those that are there.
+serve_inputs() {
+  local file
+  for file in "$HOME/.devbox/bin/devbox-caves" "$HOME/.config/systemd/user/$service" \
+    "$HOME/.devbox/config.env" "$secrets"; do
+    if [[ -r $file ]]; then cat "$file"; else printf 'no %s\n' "$file"; fi
+  done | sha256sum | cut -d' ' -f1
+}
+
+# What ds apply runs: start caves serve, or restart it when what it was
+# started from changed, and not for the other files (the prune timer, the
+# installer), since a restart stops every agent. The restart is queued: caves
+# takes up to a minute to stop its agents, longer than a hook may wait.
+apply() {
+  [[ -x $bin ]] || return 0
+  if ! systemctl --user is-active --quiet "$service"; then
+    systemctl --user start --no-block "$service"
+  elif [[ $(serve_inputs) != "$(cat "$serving" 2>/dev/null)" ]]; then
+    systemctl --user restart --no-block "$service"
+    printf 'Restarting %s: its script, service or settings changed\n' "$service"
+  fi
 }
 
 caves_port() { printf '%s\n' "${DEVBOX_CAVES_PORT:-7421}"; }
@@ -631,6 +676,7 @@ prune_tmp() {
 case ${1:-} in
   install) shift; install_caves "$@" ;;
   auto-install) auto_install ;;
+  apply) apply ;;
   serve) serve ;;
   tailnet) tailnet ;;
   aws-flags) load_settings; aws_flags ;;
