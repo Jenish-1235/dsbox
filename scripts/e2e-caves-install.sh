@@ -8,7 +8,7 @@
 # What would touch the machine is faked, first on PATH: systemctl (a small
 # stand-in for the user's systemd that runs the caves-* units from the unit
 # files ds installed, with %h as the throwaway home, and only records the
-# rest), make, cargo and docker (no image is built or tagged, nothing
+# rest), make, cargo, node and docker (no image is built or tagged, nothing
 # compiled: the fake cargo "builds" a fake caves after a few seconds), and gh
 # (signed out until its auth login; its repo clone clones a small local
 # repository standing in for caves'). caves' repository is private, so git's
@@ -142,11 +142,16 @@ sleep "${FAKE_BUILD_SECONDS:-6}"
 mkdir -p target/release
 cat >target/release/caves <<'CAVES'
 #!/bin/bash
-[[ "$*" == "serve --help" ]] && { echo "Usage: caves serve [--listen <address>] (fake)"; exit 0; }
 echo "fake caves: $*"
 exec sleep 3600
 CAVES
 chmod +x target/release/caves
+EOF
+  cat >"$bin/node" <<'EOF'
+#!/bin/bash
+# Fake node: the web app's build is make's, faked too; install only asks
+# whether node is there.
+echo "v22.0.0 (fake)"
 EOF
   cat >"$bin/docker" <<'EOF'
 #!/bin/bash
