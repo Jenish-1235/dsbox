@@ -341,3 +341,26 @@ step "devbox-caves auto-install"
 as "$N" devbox-caves auto-install 2>&1 | indent
 step "grep -c 'start.*caves-install' calls"
 grep -c 'start.*caves-install' "$N/sd/calls" | indent || true
+
+echo
+echo "=== 9. ds apply restarts caves only when what it runs from changed (a restart stops every agent)"
+: >"$H/sd/calls"
+step "devbox-caves apply   (nothing changed since caves started)"
+as "$H" devbox-caves apply 2>&1 | indent
+step "systemctl calls"
+indent <"$H/sd/calls"
+echo "  (no restart of caves-serve)"
+: >"$H/sd/calls"
+step "echo DEVBOX_CAVES_OPERATORS=ann >> ~/.devbox/config.env; devbox-caves apply"
+echo DEVBOX_CAVES_OPERATORS=ann >>"$H/.devbox/config.env"
+as "$H" devbox-caves apply 2>&1 | indent
+step "systemctl calls"
+indent <"$H/sd/calls"
+wait_until 10 "caves serve to start again with ann" grep -q -- "--operator ann" "$H/sd/caves-serve.service.log"
+step "journalctl --user -u caves-serve   (its last line)"
+tail -n 1 "$H/sd/caves-serve.service.log" | indent
+: >"$H/sd/calls"
+step "devbox-caves apply   (again: nothing changed since)"
+as "$H" devbox-caves apply 2>&1 | indent
+step "systemctl calls"
+indent <"$H/sd/calls"
