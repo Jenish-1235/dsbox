@@ -89,7 +89,7 @@ The features, one line each in the form:
 
 | Feature | Default | In the tfvars |
 |---|---|---|
-| caves: cloud agents in a shared room on the devbox | on | `features` |
+| caves: cloud agents on your projects, on the devbox | on | `features` |
 | ADLC: team rules, skills and templates for agents | on | `features` |
 | Phone pushes when an agent is done or needs you | on | `features` |
 | GitLab as well as GitHub | off | `features` |

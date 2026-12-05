@@ -17,7 +17,7 @@ type Provider struct {
 
 // Providers are the ones ds setup offers, with the variables caves reads
 // their keys from (caves' crates/uh-ai/src/env_api_keys.rs). caves knows
-// more; /login in caves takes any of them, and subscriptions.
+// more; /login in caves takes any of them.
 var Providers = []Provider{
 	{"Anthropic (Claude)", "ANTHROPIC_API_KEY"},
 	{"OpenAI", "OPENAI_API_KEY"},

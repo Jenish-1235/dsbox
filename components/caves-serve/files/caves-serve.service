@@ -1,5 +1,5 @@
 [Unit]
-Description=caves: cloud agents in a shared room, each in its own sandbox (caves serve on 127.0.0.1:7421)
+Description=caves: cloud agents on your projects, each in its own sandbox (caves serve on 127.0.0.1:7421)
 # Nothing to run until devbox-caves install has built caves.
 ConditionPathExists=%h/.devbox/bin/caves
 

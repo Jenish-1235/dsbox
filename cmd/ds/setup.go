@@ -227,7 +227,7 @@ const (
 )
 
 // signInLaterHint is how to sign caves in to a model without ds setup.
-const signInLaterHint = "later: ds setup caves, or /login in caves (a Claude or ChatGPT subscription in the browser, or a key)"
+const signInLaterHint = "later: ds setup caves, or /login in caves (a key)"
 
 // modelSignIn offers to save an API key for caves, which runs no agent
 // without a model. The key goes only to a file the developer alone can read;
@@ -288,7 +288,7 @@ func (r setupRun) reportSignIns(saved []byte) bool {
 	if len(titles) > 0 {
 		r.out.OK("Keys saved for caves: %s", strings.Join(titles, ", "))
 	}
-	// caves' own sign-ins (/login): a subscription or a key it keeps itself.
+	// caves' own sign-ins (/login): a key it keeps itself.
 	auth := filepath.Join(r.l.Home, ".caves", "auth.json")
 	own := exists(auth)
 	if own {

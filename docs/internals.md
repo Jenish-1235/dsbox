@@ -373,8 +373,7 @@ Provision step `sandboxnet` firewalls `caves0`:
   if it ever does.
 - The rules key on `caves0`, so they hold whatever subnet Docker picks, and
   load before the network exists. Containers on other networks, the
-  developer's own among them, are unaffected; so is a caves sandbox on
-  `bridge`, as older caves made them.
+  developer's own among them, are unaffected.
 - `scripts/e2e-sandbox-firewall.sh` shows the rules at work without root: a
   throwaway container with `NET_ADMIN` in its own network namespace only
   loads them on an interface it names `caves0`, beside chains that accept

@@ -58,8 +58,7 @@ up already is said and skipped, so it can be run again at any time.
   can read, and nowhere else: not the screen, a log, or the repository. caves
   reads it when it starts; `ds setup` offers to restart it (agents running
   then stop), and otherwise it's used from caves' next start. To sign in
-  later: `ds setup caves`, or `/login` in caves, which also takes a Claude or
-  ChatGPT subscription in the browser.
+  later: `ds setup caves`, or `/login` in caves.
 - `Ctrl-C` in a question stops there and shows what was done.
 
 ## Projects: `ds`
@@ -223,11 +222,12 @@ shows the setting in effect. Log in to `gh` (and
   its path, which Claude can read. `ds inbox` lists what arrived; files are
   kept 7 days. Set-up: [laptop-setup.md](laptop-setup.md#9-screenshots-for-claude-code).
 
-## caves: agents in a shared room
+## caves: agents on your projects
 
 [caves](https://github.com/Sauhard74/caves) runs cloud agents on the devbox,
-each in its own Docker sandbox, in a room you share with a code. It keeps
-working when the laptop closes.
+each in its own Docker sandbox, on your projects: every folder in
+`~/projects` is one, and you choose who else is on it. It keeps working when
+the laptop closes.
 
 - On a devbox made with caves, it installs itself: the sandbox image and a
   Rust build, a few minutes in the background, then it starts. caves'

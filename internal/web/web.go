@@ -175,7 +175,7 @@ func (s Server) cavesCard(ctx context.Context, b *bytes.Buffer) {
 		state = `<span class="on">●</span>`
 	}
 	u := html.EscapeString(link)
-	fmt.Fprintf(b, "<h2>caves</h2>\n<div class=\"card\">\n<div class=\"row\"><span>%s agents in a shared room · you are your Tailscale login</span><a href=\"%s\">%s</a></div>\n</div>\n", state, u, u)
+	fmt.Fprintf(b, "<h2>caves</h2>\n<div class=\"card\">\n<div class=\"row\"><span>%s agents on your projects · you are your Tailscale login</span><a href=\"%s\">%s</a></div>\n</div>\n", state, u, u)
 }
 
 func (s Server) databasesPage(ctx context.Context) []byte {

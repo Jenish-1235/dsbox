@@ -34,8 +34,8 @@
 #       Whether the installed caves and the sandbox image are one build; before
 #       caves is installed, whether it is being installed or how that failed.
 #   devbox-caves sandbox-network [<docker network>]
-#       Whether a sandbox, on the network sandboxes use (caves-sandbox once
-#       caves has made it, else bridge), reaches the instance's credentials,
+#       Whether a sandbox, on the network sandboxes use (caves-sandbox, once
+#       caves has made it), reaches the instance's credentials,
 #       the tailnet or this machine's services: what it reaches, and a
 #       failure, if it does.
 #   devbox-caves prune [--dry-run]
@@ -149,18 +149,14 @@ build_and_install() {
   printf 'Building caves %s and its sandbox image (a few minutes the first time)\n' \
     "$(git -C "$from" describe --always --dirty)"
   mkdir -p "$(dirname "$build_log")"
-  # A caves with the React web app embeds it at compile time: build it first.
-  local web=true
-  if grep -q '^web:' "$from/Makefile" 2>/dev/null; then
-    command -v node >/dev/null || die "caves' web app needs Node 20 or later on PATH (mise use -g node@lts)"
-    web="make -s web"
-  fi
+  # caves embeds its web app at compile time: it is built first.
+  command -v node >/dev/null || die "caves' web app needs Node 20 or later on PATH (mise use -g node@lts)"
   # The image is built under a tag of its own: $image, which every new
   # sandbox runs, moves to it only once the binary is built too.
   local commit building
   commit=$(git -C "$from" describe --always --dirty)
   building="${image%%:*}:building-$commit"
-  if ! (cd "$from" && make -s sandbox-image SANDBOX_IMAGE="$building" && $web && cargo build --quiet --release -p uh-cli --bin caves) >"$build_log" 2>&1; then
+  if ! (cd "$from" && make -s sandbox-image SANDBOX_IMAGE="$building" && make -s web && cargo build --quiet --release -p uh-cli --bin caves) >"$build_log" 2>&1; then
     docker image rm "$building" >/dev/null 2>&1 || true
     tail -n 30 "$build_log" >&2
     die "the build failed; the installed caves is unchanged (the whole output: $build_log)"
@@ -387,17 +383,14 @@ tailnet_name() {
 # caves serve's tailnet flags, one per line, and its link there written to
 # $tailnet_link; nothing, and no link, when it is turned off or Tailscale
 # isn't up. --tailscale-owner makes this login's other devices (your laptop
-# and phone) you, where the caves installed knows it.
+# and phone) you.
 tailnet_flags() {
   local name
   rm -f "$tailnet_link"
   [[ ${DEVBOX_CAVES_TAILSCALE:-on} != off ]] || return 0
   tailscale_up || { echo "devbox-caves: Tailscale isn't up; caves is on this machine only" >&2; return 0; }
   name=$(tailnet_name)
-  printf '%s\n' --tailscale
-  if "$bin" serve --help 2>/dev/null | grep -q -- --tailscale-owner; then
-    printf '%s\n' --tailscale-owner "$USER"
-  fi
+  printf '%s\n' --tailscale --tailscale-owner "$USER"
   if [[ -n $name ]]; then
     mkdir -p "$(dirname "$tailnet_link")"
     printf 'http://%s:%s/\n' "$name" "$(caves_port)" >"$tailnet_link"
@@ -432,11 +425,7 @@ tailnet() {
     echo "$link doesn't answer (HTTP $code): journalctl --user -u caves-serve -n 20"
     return 1
   fi
-  if "$bin" serve --help 2>/dev/null | grep -q -- --tailscale-owner; then
-    echo "$link: each person is their Tailscale login; your own laptop and phone are you"
-  else
-    echo "$link: each person is their Tailscale login"
-  fi
+  echo "$link: each person is their Tailscale login; your own laptop and phone are you"
 }
 
 # A status that isn't good: the line on stdout as well, where ds doctor
@@ -468,11 +457,12 @@ sandbox_network() {
   local network=${1:-} name=devbox-caves-netcheck-$$ self port out open
   docker info >/dev/null 2>&1 || { echo "not checked: Docker isn't running"; return 0; }
   docker image inspect "$image" >/dev/null 2>&1 || { echo "not checked: no $image (devbox-caves install)"; return 0; }
-  # caves runs sandboxes on its own network, caves-sandbox, made when missing;
-  # older caves ran sandboxes on Docker's default bridge.
+  # caves runs sandboxes on its own network, caves-sandbox, which it makes
+  # when it first starts one.
   if [[ -z $network ]]; then
-    network=bridge
-    if docker network inspect caves-sandbox >/dev/null 2>&1; then network=caves-sandbox; fi
+    network=caves-sandbox
+    docker network inspect "$network" >/dev/null 2>&1 ||
+      { echo "not checked: caves has not made its network $network yet"; return 0; }
   fi
   # Tailscale's resolver, then every port this machine listens on, at the
   # Docker host and at this machine's tailnet address.
