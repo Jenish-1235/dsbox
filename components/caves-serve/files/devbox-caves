@@ -338,10 +338,13 @@ serve() {
 }
 
 # What caves serve is started from, as one hash: this script, its service,
-# and the settings and keys serve reads.
+# and the settings and keys serve reads, those that are there.
 serve_inputs() {
-  cat "$HOME/.devbox/bin/devbox-caves" "$HOME/.config/systemd/user/$service" \
-    "$HOME/.devbox/config.env" "$secrets" 2>/dev/null | sha256sum | cut -d' ' -f1
+  local file
+  for file in "$HOME/.devbox/bin/devbox-caves" "$HOME/.config/systemd/user/$service" \
+    "$HOME/.devbox/config.env" "$secrets"; do
+    if [[ -r $file ]]; then cat "$file"; else printf 'no %s\n' "$file"; fi
+  done | sha256sum | cut -d' ' -f1
 }
 
 # What ds apply runs: start caves serve, or restart it when what it was
