@@ -27,7 +27,7 @@ ds notify setup sends a phone push when Claude is done or needs you; the termina
 links are https now: ds cert shows the one-time step to trust the devbox certificate on your laptop
 projects you started with ds up start again by themselves after a reboot; ds stop keeps one stopped
 https://artifacts.devbox has every HTML artifact (design docs, reports, dashboards) Claude submitted with ds artifact submit
-devbox-caves install runs caves: cloud agents in a shared room, each in its own sandbox (ssh -L 7421:127.0.0.1:7421 devbox, then http://localhost:7421)
+devbox-caves install runs caves: cloud agents on your projects, each in its own sandbox (ssh -L 7421:127.0.0.1:7421 devbox, then http://localhost:7421)
 ds route add <name> 5173 gives any server or container a https://<name>.devbox link (host:port for a container); ds route ls lists them
 ds d groups caves agents' containers by cave, each named by the agent's title and owner: enter for its logs, s for a shell
 ds setup signs you in and sets up what this devbox has (caves and its model key, phone pushes); ds setup <step> does one

@@ -33,7 +33,7 @@ type FeatureInfo struct {
 // Catalog lists every feature, in the order they are offered. Lines stay
 // short enough for an 80-column terminal.
 var Catalog = []FeatureInfo{
-	{Caves, "caves", "cloud agents in a shared room on the devbox", true},
+	{Caves, "caves", "cloud agents on your projects, on the devbox", true},
 	{ADLC, "ADLC", "team rules, skills and templates for agents", true},
 	{Pushes, "Phone pushes", "a push when an agent is done or needs you", true},
 	{GitLab, "GitLab as well as GitHub", "publish there too (glab login on the devbox)", false},

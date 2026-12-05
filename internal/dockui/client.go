@@ -83,9 +83,9 @@ func (c Container) Name() string {
 // Project is the compose project, or "" for a stand-alone container.
 func (c Container) Project() string { return c.Labels["com.docker.compose.project"] }
 
-// caves labels each agent's container: caves.agent=<agent id>, and since
-// rooms ("caves") were added, caves.cave=<cave title>, caves.title=<agent
-// title> and caves.owner=<person>. The values are free text typed by people,
+// caves labels each agent's container: caves.agent=<agent id>,
+// caves.cave=<the title of its project's room>, caves.title=<agent title>
+// and caves.owner=<person>. The values are free text typed by people,
 // so they are cleaned before they reach the screen.
 const (
 	labelAgent = "caves.agent"
@@ -97,7 +97,7 @@ const (
 // Agent is the caves agent the container runs, or "" for any other container.
 func (c Container) Agent() string { return c.Labels[labelAgent] }
 
-// Cave is the title of the caves room the agent is in, or "" (older caves).
+// Cave is the title of the project's room the agent is in, or "".
 func (c Container) Cave() string { return cleanLabel(c.Labels[labelCave]) }
 
 // Service is the compose service, or for a caves agent its title and owner

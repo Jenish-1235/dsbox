@@ -39,7 +39,7 @@ Inside a project
   just lint && just test      run before committing
   claude                      an agent that knows this machine and the project rules
 
-caves (agents in a shared room)
+caves (agents on your projects)
   devbox-caves install        build caves and start it; run again to update (a new devbox installs it by itself)
   devbox-caves sandbox-network  what a sandbox can reach of AWS credentials, the tailnet and this machine
   devbox-caves prune --dry-run  what the daily prune would remove: unused sandbox images, caches, old /tmp test folders
