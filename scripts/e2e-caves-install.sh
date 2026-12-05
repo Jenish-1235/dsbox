@@ -150,10 +150,12 @@ chmod +x target/release/caves
 EOF
   cat >"$bin/docker" <<'EOF'
 #!/bin/bash
-# Fake docker: the sandbox image has one ID; nothing else answers.
+# Fake docker: the sandbox image has one ID; tagging and untagging it work
+# and change nothing; nothing else answers.
 echo "fake docker $*" >>"$HOME/sd/calls"
 case "$*" in
   "image inspect -f {{.Id}} caves-sandbox:dev") echo "sha256:fake0000caves0sandbox0image" ;;
+  "tag caves-sandbox:building-"*" caves-sandbox:dev" | "image rm caves-sandbox:building-"*) ;;
   *) exit 1 ;;
 esac
 EOF
@@ -272,7 +274,7 @@ wait_until 120 "the background install to end" test -e "$H/sd/caves-install.serv
 step "journalctl --user -u caves-install   (the stand-in's journal)"
 indent <"$H/sd/caves-install.service.log"
 step "what the install ran"
-grep -E '^(fake (make|cargo|docker image)|gh repo|systemctl --user (is-enabled|restart) caves-serve)' "$H/sd/calls" | indent
+grep -E '^(fake (make|cargo|docker (image|tag))|gh repo|systemctl --user (is-enabled|restart) caves-serve)' "$H/sd/calls" | indent
 wait_until 10 "caves serve to start" grep -q "fake caves" "$H/sd/caves-serve.service.log"
 step "journalctl --user -u caves-serve"
 indent <"$H/sd/caves-serve.service.log"

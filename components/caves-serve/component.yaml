@@ -30,7 +30,9 @@ after_apply:
   - systemctl --user enable caves-serve.service
   # Daily: devbox-caves prune removes what caves and its checks leave behind.
   - systemctl --user enable --now caves-prune.timer
-  - systemctl --user restart caves-serve.service
+  # Restarts caves only when its script, service or settings changed: a
+  # restart stops every agent.
+  - ~/.devbox/bin/devbox-caves apply
   - ~/.devbox/bin/devbox-caves auto-install
 checks:
   - name: caves running
