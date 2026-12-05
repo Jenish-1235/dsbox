@@ -70,6 +70,8 @@ in_host "dev=\$(ip -o -4 addr | awk '\$4 ~ \"^$gw/\" { print \$2 }')
   nft add rule ip filter INPUT accept
   nft add rule ip filter FORWARD accept"
 docker exec -d "$host" nc -lk -p 8080
+# caves' gateway, on the machine: it listens at every address too.
+docker exec -d "$host" nc -lk -p 7422
 # The sandbox: everything through the machine, and a dev server on 9090.
 in_box "ip route replace default via $gw"
 docker exec -d "$box" nc -lk -p 9090
@@ -96,6 +98,8 @@ for t in "${blocked[@]}"; do
   # shellcheck disable=SC2086
   expect no "blocked: ${t/ /:}" reach $t
 done
+expect yes "caves' gateway at caves0's address ($gw:7422)" reach "$gw" 7422
+expect no "blocked: caves' gateway port at another address (192.0.2.1:7422)" reach 192.0.2.1 7422
 expect yes "DNS to the resolver $resolver:53 (tcp)" reach "$resolver" 53
 expect yes "resolves github.com" in_box 'getent hosts github.com >/dev/null'
 expect yes "reaches https://github.com" in_box 'curl -sf -m 10 -o /dev/null https://github.com'

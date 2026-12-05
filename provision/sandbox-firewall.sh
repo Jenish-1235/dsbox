@@ -9,8 +9,9 @@
 #
 # caves runs every sandbox on its Docker network caves-sandbox, the bridge
 # caves0. Of what comes in on caves0, the rules let through replies to
-# connections made from outside (Caddy reaching an agent's dev server) and DNS
-# to the resolvers this machine uses. They drop anything else sent to this
+# connections made from outside (Caddy reaching an agent's dev server), DNS
+# to the resolvers this machine uses, and caves' gateway on caves0's own
+# address, ports 7422-7499. They drop anything else sent to this
 # machine, at any of its addresses, and anything routed to the tailnet,
 # private networks, link-local addresses (the instance metadata among them),
 # multicast and reserved ranges. The rest of the internet stays open.
@@ -28,6 +29,8 @@ set -euo pipefail
 
 table=devbox-sandbox
 bridge=caves0
+# caves' gateway ports (caves-server's gateway::BRIDGE_PORTS).
+gateway_ports=7422-7499
 resolv=/run/systemd/resolve/resolv.conf
 
 # The resolvers systemd-resolved uses, which Docker also gives containers, and
@@ -72,6 +75,10 @@ table inet $table {
 	}
 	chain sandbox_to_host {
 		ct state established,related accept
+		# caves' gateway (caves serve --gateway): where agents of other
+		# programs reach the server, on caves0's own address only, at the
+		# ports caves takes for it.
+		fib daddr . iif type local tcp dport $gateway_ports accept
 		drop
 	}
 	chain sandbox_out {

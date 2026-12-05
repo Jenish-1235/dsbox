@@ -54,6 +54,8 @@
 #                           besides your login, comma-separated
 #   DEVBOX_CAVES_TAILSCALE  on (default): caves is on the tailnet too, at
 #                           http://<this machine>:<port>/; off: on this machine only
+#   DEVBOX_CAVES_GATEWAY    on (default): caves' gateway is open to its sandboxes
+#                           once the sandbox firewall lets them reach it; off: not
 #   DEVBOX_CAVES_PORT       the port caves listens on, here and on the tailnet
 #                           (default 7421)
 #   DEVBOX_CAVES_BUILD_CACHE_MAX  prune trims Docker's build cache to this
@@ -319,6 +321,9 @@ serve() {
   for name in "${names[@]}"; do
     if [[ -n $name ]]; then args+=(--operator "$name"); fi
   done
+  # Claude Code, Codex and Gemini CLI agents reach caves through its
+  # gateway once the sandbox firewall lets them (provision.sh's sandboxnet).
+  if gateway_open; then args+=(--gateway); fi
   # ADLC's rules and skills, read-only in every sandbox.
   if [[ -d $HOME/.devbox/adlc ]]; then args+=(--sandbox-share "$HOME/.devbox/adlc"); fi
   # Each agent's sandbox gets AWS credentials for its own session.
@@ -331,6 +336,13 @@ serve() {
   mkdir -p "$(dirname "$serving")"
   serve_inputs >"$serving"
   exec "$bin" "${args[@]}"
+}
+
+# Whether caves' sandboxes may reach its gateway: the sandbox firewall
+# installed lets them, and DEVBOX_CAVES_GATEWAY isn't off.
+gateway_open() {
+  [[ ${DEVBOX_CAVES_GATEWAY:-on} != off ]] &&
+    grep -q 'gateway_ports=7422-7499' /usr/local/sbin/devbox-sandbox-firewall 2>/dev/null
 }
 
 # What caves serve is started from, as one hash: this script, its service,
@@ -468,7 +480,9 @@ sandbox_network() {
   # Docker host and at this machine's tailnet address.
   local targets=(100.100.100.100:53 100.100.100.100:80)
   self=$(tailscale ip -4 2>/dev/null | head -n 1) || self=""
+  # caves' gateway (7422-7499) is meant to be reached, on caves0's address.
   while read -r port; do
+    ((port >= 7422 && port <= 7499)) && continue
     targets+=("host.docker.internal:$port")
     if [[ -n $self ]]; then targets+=("$self:$port"); fi
   done < <(ss -ltnH | awk '{ sub(/.*:/, "", $4); print $4 }' | sort -nu)
