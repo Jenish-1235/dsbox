@@ -72,6 +72,11 @@ func binaryRevision(path string) string {
 // channel default), rebuilds ds if the version changed, fast-forwards ADLC,
 // and applies components.
 func (u Updater) Update(ctx context.Context, ref string) error {
+	release, err := Lock(u.Layout, u.Out)
+	if err != nil {
+		return err
+	}
+	defer release()
 	src := u.Layout.Src()
 	if err := u.checkClean(ctx); err != nil {
 		return err
@@ -125,6 +130,11 @@ func (u Updater) Update(ctx context.Context, ref string) error {
 
 // Rollback returns to the version before the last update or rollback.
 func (u Updater) Rollback(ctx context.Context) error {
+	release, err := Lock(u.Layout, u.Out)
+	if err != nil {
+		return err
+	}
+	defer release()
 	st, err := state.Load(u.Layout.StateFile())
 	if err != nil {
 		return err
@@ -304,6 +314,11 @@ func Apply(ctx context.Context, l layout.Layout, out ui.Printer) error {
 	if err := l.Ensure(); err != nil {
 		return err
 	}
+	release, err := Lock(l, out)
+	if err != nil {
+		return err
+	}
+	defer release()
 	comps, err := component.LoadAll(l.Components())
 	if err != nil {
 		return err
@@ -488,12 +503,17 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	return sysexec.Output(ctx, dir, "git", args...)
 }
 
+// swap exchanges the files a and b. a is there at every moment, whatever
+// stops ds midway: a second name for it is made first, b is renamed over it,
+// and that second name becomes b.
 func swap(a, b string) error {
 	tmp := a + ".swap"
-	if err := os.Rename(a, tmp); err != nil {
+	_ = os.Remove(tmp)
+	if err := os.Link(a, tmp); err != nil {
 		return fmt.Errorf("swap binaries: %w", err)
 	}
 	if err := os.Rename(b, a); err != nil {
+		_ = os.Remove(tmp)
 		return fmt.Errorf("swap binaries: %w", err)
 	}
 	if err := os.Rename(tmp, b); err != nil {
