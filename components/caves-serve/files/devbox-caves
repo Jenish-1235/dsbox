@@ -66,6 +66,9 @@ checkout=$HOME/.devbox/caves
 bin=$HOME/.devbox/bin/caves
 stamp=$HOME/.devbox/state/caves.json
 secrets=$HOME/.devbox/secrets/caves.env
+# The Firebase service-account key caves pushes to phones with (caves
+# mobile/FIREBASE.md), when the developer has put it here, mode 0600.
+push_key=$HOME/.devbox/secrets/fcm-service-account.json
 build_log=$HOME/.devbox/logs/caves-build.log
 install_lock=$HOME/.devbox/state/caves-install.lock
 image=caves-sandbox:dev
@@ -328,6 +331,8 @@ serve() {
   local tailnet
   mapfile -t tailnet < <(tailnet_flags)
   args+=("${tailnet[@]}")
+  # Phone notifications, once the key is here; caves refuses a key others can read.
+  if [[ -r $push_key ]]; then args+=(--push-credentials "$push_key"); fi
   mkdir -p "$(dirname "$serving")"
   serve_inputs >"$serving"
   exec "$bin" "${args[@]}"
@@ -338,7 +343,7 @@ serve() {
 serve_inputs() {
   local file
   for file in "$HOME/.devbox/bin/devbox-caves" "$HOME/.config/systemd/user/$service" \
-    "$HOME/.devbox/config.env" "$secrets"; do
+    "$HOME/.devbox/config.env" "$secrets" "$push_key"; do
     if [[ -r $file ]]; then cat "$file"; else printf 'no %s\n' "$file"; fi
   done | sha256sum | cut -d' ' -f1
 }
